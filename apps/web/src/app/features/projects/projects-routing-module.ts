@@ -6,7 +6,7 @@ import { WbsEditor } from './components/wbs-editor';
 import { GanttChart } from './components/gantt-chart';
 
 const routes: Routes = [
-  { path: '', component: ProjectDashboard },
+  { path: 'dashboard', component: ProjectDashboard },
   { path: 'wbs', component: WbsEditor },
   { path: 'gantt', component: GanttChart },
 ];
