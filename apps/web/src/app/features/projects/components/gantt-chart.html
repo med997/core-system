@@ -1,0 +1,61 @@
+<div class="h-full flex flex-col p-6">
+  <div class="mb-6 flex justify-between items-center">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Project Gantt Chart</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400">Timeline visualization of project progress</p>
+    </div>
+    <div class="flex gap-2">
+      <button class="px-3 py-1.5 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">Day</button>
+      <button class="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-lg text-sm font-medium">Week</button>
+      <button class="px-3 py-1.5 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors">Month</button>
+    </div>
+  </div>
+
+  <div class="flex-1 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col">
+    <!-- Timeline Header -->
+    <div class="h-12 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50 flex">
+      <div class="w-64 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 px-4 flex items-center font-medium text-sm text-gray-700 dark:text-gray-300">
+        Task Name
+      </div>
+      <div class="flex-1 relative overflow-hidden">
+        <!-- Mock Months (Visual Only for basic layout) -->
+        <div class="absolute inset-0 flex text-xs font-medium text-gray-500 divide-x divide-gray-200 dark:divide-gray-700">
+          <div class="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-700/50">Jan</div>
+          <div class="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-700/50">Feb</div>
+          <div class="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-700/50">Mar</div>
+          <div class="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-700/50">Apr</div>
+          <div class="flex-1 flex items-center justify-center bg-gray-50 dark:bg-gray-700/50">May</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline Body -->
+    <div class="flex-1 overflow-y-auto relative">
+      @for (task of tasks; track task.id) {
+      <div class="flex border-b border-gray-100 dark:border-gray-700 h-12 group hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+        <div class="w-64 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 px-4 flex items-center text-sm font-medium text-gray-900 dark:text-gray-100 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/30">
+          {{ task.name }}
+        </div>
+        <div class="flex-1 relative bg-gray-50/50 dark:bg-gray-900/10">
+          <!-- Grid Lines -->
+          <div class="absolute inset-0 flex divide-x divide-dashed divide-gray-200 dark:divide-gray-700 opacity-50 pointer-events-none">
+            <div class="flex-1"></div><div class="flex-1"></div><div class="flex-1"></div><div class="flex-1"></div><div class="flex-1"></div>
+          </div>
+
+          <!-- Task Bar -->
+          <div class="absolute top-3 h-6 rounded-full shadow-sm text-xs font-medium text-white flex items-center justify-center whitespace-nowrap overflow-hidden transition-all hover:brightness-110 cursor-pointer"
+               [style.left.%]="getTaskLeft(task)"
+               [style.width.%]="getTaskWidth(task)"
+               [ngClass]="{
+                 'bg-green-500': task.percentComplete === 100,
+                 'bg-blue-500': task.percentComplete > 0 && task.percentComplete < 100,
+                 'bg-gray-400': task.percentComplete === 0
+               }">
+            {{ task.percentComplete }}%
+          </div>
+        </div>
+      </div>
+      }
+    </div>
+  </div>
+</div>

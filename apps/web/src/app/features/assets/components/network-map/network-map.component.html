@@ -1,0 +1,46 @@
+<div class="p-6 bg-surface-50 min-h-screen">
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.MAP.TITLE' | translate }}</h1>
+      <p class="text-sm text-surface-500">{{ 'ASSETS.MAP.SUBTITLE' | translate }}</p>
+    </div>
+    <div class="flex gap-2">
+      <button class="bg-indigo-600 text-white px-4 py-2 rounded shadow">{{ 'ASSETS.MAP.ADD_NODE' | translate }}</button>
+      <button class="bg-surface-0 border border-gray-300 text-gray-700 px-4 py-2 rounded shadow">{{ 'ASSETS.MAP.DRAW_CABLE' | translate }}</button>
+    </div>
+  </div>
+
+  <div class="bg-surface-0 rounded-lg shadow p-4 h-[600px] border border-surface-200 relative overflow-hidden bg-grid-slate-100">
+    <!-- Placeholder for Mapping Lib (Leaflet/D3) -->
+    @if (apiLoaded | async) {
+      <div class="h-full w-full">
+        <google-map 
+          [center]="center"
+          [zoom]="zoom"
+          [options]="mapOptions"
+          width="100%"
+          height="100%">
+          
+          @for (asset of assets; track asset.id) {
+            <map-marker
+              [position]="asset.position"
+              [title]="asset.title"
+              [options]="{ icon: asset.icon }">
+            </map-marker>
+          }
+
+          @for (cable of cableNetworks; track cable) {
+            <map-polyline
+              [path]="cable.path"
+              [options]="cable.options">
+            </map-polyline>
+          }
+        </google-map>
+      </div>
+    } @else {
+      <div class="absolute inset-0 flex items-center justify-center text-gray-400">
+        <p>Loading Map...</p>
+      </div>    
+    }
+  </div>
+</div>

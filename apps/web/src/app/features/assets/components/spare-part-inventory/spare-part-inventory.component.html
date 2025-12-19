@@ -1,0 +1,71 @@
+<div class="p-6 bg-surface-50 min-h-screen">
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.INVENTORY.TITLE' | translate }}</h1>
+      <p class="text-sm text-surface-500">{{ 'ASSETS.INVENTORY.SUBTITLE' | translate }}</p>
+    </div>
+    <div class="flex gap-2">
+      <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
+        <span>+ {{ 'ASSETS.INVENTORY.ADD_PART' | translate }}</span>
+      </button>
+      <button class="bg-surface-0 border border-surface-200 text-surface-700 px-4 py-2 rounded shadow hover:bg-surface-50">
+        {{ 'ASSETS.INVENTORY.STOCK_TAKE' | translate }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-surface-200">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.INVENTORY.TOTAL_ITEMS' | translate }}</div>
+      <div class="text-3xl font-bold text-surface-900 mt-2">{{ stats.totalItems }}</div>
+    </div>
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-red-200">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.INVENTORY.LOW_STOCK_ALERTS' | translate }}</div>
+      <div class="text-3xl font-bold text-red-600 mt-2">{{ stats.lowStock }}</div>
+    </div>
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-green-200">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.INVENTORY.INVENTORY_VALUE' | translate }}</div>
+      <div class="text-3xl font-bold text-green-600 mt-2">{{ stats.value | currency }}</div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-surface-0 rounded-lg shadow overflow-hidden">
+    <table class="min-w-full divide-y divide-surface-200">
+      <thead class="bg-surface-50">
+        <tr>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.INVENTORY.PART_CODE' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.NAME' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ACCOUNTING.COA.TABLE.TYPE' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.INVENTORY.STOCK_LEVEL' | translate }}</th>
+          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.INVENTORY.UNIT_COST' | translate }}</th>
+          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.ACTIONS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody class="bg-surface-0 divide-y divide-surface-200">
+        <tr *ngFor="let part of parts">
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-surface-900">
+            {{ part.code }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
+            {{ part.name }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
+            {{ part.category }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <div class="text-sm text-surface-900">{{ part.stock }}</div>
+            <div *ngIf="part.stock <= part.min" class="text-xs text-red-600 font-bold">{{ 'ASSETS.INVENTORY.LOW_STOCK' | translate }} ({{ 'ASSETS.INVENTORY.MIN' | translate }}: {{ part.min }})</div>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-end text-sm text-surface-500">
+            {{ part.unitCost | currency }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-end text-sm font-medium">
+            <button class="text-indigo-600 hover:text-indigo-900">{{ 'ASSETS.INVENTORY.ADJUST' | translate }}</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

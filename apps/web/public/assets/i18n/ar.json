@@ -1,0 +1,41 @@
+{
+    "COMMON": {
+        "WELCOME": "مرحباً",
+        "LOGIN": "تسجيل الدخول"
+    },
+    "SIDEBAR": {
+        "ORGANIZATION": "المنظمة",
+        "EXECUTIVE_OVERVIEW": "نظرة عامة تنفيذية",
+        "STRUCTURE": "الهيكل",
+        "STATIONS": "المحطات",
+        "ACCOUNTING": "المحاسبة",
+        "ACCOUNTS": "الحسابات",
+        "JOURNAL": "اليومية",
+        "RECONCILIATION": "التسوية",
+        "ADMINISTRATION": "الإدارة",
+        "USERS": "المستخدمين",
+        "ROLES": "الأدوار",
+        "SETTINGS": "الإعدادات",
+        "LOGOUT": "تسجيل الخروج"
+    },
+    "TOPBAR": {
+        "DASHBOARD": "لوحة المعلومات",
+        "SEARCH_PLACEHOLDER": "بحث..."
+    },
+    "LOGIN": {
+        "WELCOME_BACK": "مرحباً بعودتك",
+        "SIGN_IN_SUBTITLE": "سجل الدخول للوصول إلى لوحة التحكم",
+        "EMAIL_LABEL": "البريد الإلكتروني",
+        "EMAIL_PLACEHOLDER": "name@company.com",
+        "PASSWORD_LABEL": "كلمة المرور",
+        "FORGOT_PASSWORD": "نسيت كلمة المرور؟",
+        "SIGN_IN_BUTTON": "تسجيل الدخول",
+        "OR_CONTINUE_WITH": "أو استمر باستخدام",
+        "NO_ACCOUNT": "ليس لديك حساب؟",
+        "CREATE_ONE": "أنشئ حساباً الآن",
+        "ERROR_TITLE": "خطأ في تسجيل الدخول",
+        "ERROR_AUTH_FAILED": "فشل المصادقة",
+        "ERROR_NETWORK": "خطأ في الشبكة: هل الخادم الخلفي يعمل؟",
+        "ERROR_INVALID_CREDENTIALS": "البريد الإلكتروني أو كلمة المرور غير صحيحة"
+    }
+}

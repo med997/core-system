@@ -1,0 +1,435 @@
+{
+    "COMMON": {
+        "WELCOME": "مرحباً",
+        "LOGIN": "تسجيل الدخول"
+    },
+    "SIDEBAR": {
+        "ORGANIZATION": "المنظمة",
+        "EXECUTIVE_OVERVIEW": "نظرة عامة تنفيذية",
+        "STRUCTURE": "الهيكل",
+        "STATIONS": "المحطات",
+        "ACCOUNTING": "المحاسبة",
+        "ACCOUNTS": "الحسابات",
+        "JOURNAL": "اليومية",
+        "RECONCILIATION": "التسوية",
+        "ADMINISTRATION": "الإدارة",
+        "USERS": "المستخدمين",
+        "ROLES": "الأدوار",
+        "SETTINGS": "الإعدادات",
+        "LOGOUT": "تسجيل الخروج",
+        "BILLING_CUSTOMERS": "الفوترة والعملاء",
+        "CUSTOMERS": "العملاء",
+        "NEW_SUBSCRIPTION": "اشتراك جديد",
+        "SUBSIDIES": "الإعانات",
+        "INVOICES": "الفواتير",
+        "ASSETS_MAINTENANCE": "الأصول والصيانة",
+        "ASSETS": "الأصول",
+        "SOLAR": "الطاقة الشمسية",
+        "ASSET_ACCOUNTING": "محاسبة الأصول",
+        "MAINTENANCE": "الصيانة",
+        "INVENTORY": "المخزون",
+        "NETWORK_MAP": "خريطة الشبكة"
+    },
+    "BILLING": {
+        "CUSTOMERS": "العملاء",
+        "CUSTOMER": "العميل",
+        "NEW_SUBSCRIPTION": "اشتراك جديد",
+        "SUBSIDIES": "الإعانات",
+        "INVOICES": "الفواتير",
+        "CUSTOMER_MANAGEMENT": "إدارة العملاء",
+        "MANAGE_CUSTOMERS": "إدارة العملاء والاشتراكات والحسابات.",
+        "TOTAL_CUSTOMERS": "إجمالي العملاء",
+        "ACTIVE_CUSTOMERS": "العملاء النشطين",
+        "SUSPENDED": "معلق",
+        "TOTAL_DUE": "المبلغ المستحق",
+        "SEARCH_CUSTOMERS": "بحث عن العملاء...",
+        "NEW_CUSTOMER": "عميل جديد",
+        "FILTER": "تصفية",
+        "NUMBER": "رقم",
+        "NAME": "الاسم",
+        "TYPE": "النوع",
+        "MOBILE": "الجوال",
+        "STATUS": "الحالة",
+        "BALANCE": "الرصيد",
+        "ACTIONS": "إجراءات",
+        "BACK": "رجوع",
+        "CONTINUE": "متابعة",
+        "SUBMIT": "إرسال",
+        "SUBSIDY_MANAGEMENT": "إدارة الإعانات",
+        "HODEIDAH_FUND": "صندوق الحديدة",
+        "MONITOR_SUBSIDY": "مراقبة الاستهلاك المدعوم والحصص.",
+        "DOWNLOAD_REPORT": "تحميل التقرير",
+        "MANAGE_PROGRAMS": "إدارة البرامج",
+        "TOTAL_BENEFICIARIES": "إجمالي المستفيدين",
+        "FAMILIES_COVERED": "الأسر المشمولة",
+        "CONSUMPTION_QUOTA": "الاستهلاك / الحصة",
+        "EXCEEDED_LIMIT": "تجاوز الحد",
+        "NEEDS_ATTENTION": "يحتاج انتباه",
+        "FUND_VALUE": "قيمة الصندوق (شهري)",
+        "ACTIVE_PROGRAMS": "برامج الدعم النشطة",
+        "PROGRAM_CODE": "رمز البرنامج",
+        "DESCRIPTION": "الوصف",
+        "MONTHLY_LIMIT": "الحد الشهري",
+        "ACTIVE_USERS": "المستخدمين النشطين"
+    },
+    "ASSETS": {
+        "MANAGEMENT_TITLE": "إدارة الأصول",
+        "MANAGEMENT_DESC": "إدارة الأصول الفنية والمحطات",
+        "ADD_STATION": "إضافة محطة",
+        "FILTER": "تصفية",
+        "TOTAL_CAPACITY": "إجمالي السعة (كيلوواط)",
+        "ACTIVE_STATIONS": "المحطات النشطة",
+        "STATION_DETAILS": "تفاصيل المحطة",
+        "BACK_TO_STATIONS": "العودة للمحطات",
+        "OVERVIEW": "نظرة عامة",
+        "GENERATORS": "المولدات",
+        "TRANSFORMERS": "المحولات",
+        "GENERAL_INFO": "معلومات عامة",
+        "GENERAL_INFO_DESC": "ستظهر تفاصيل المحطة والموقع والبيانات الوصفية هنا.",
+        "ADD_GENERATOR": "إضافة مولد",
+        "NO_GENERATORS": "لم يتم تكوين مولدات لهذه المحطة بعد.",
+        "NO_TRANSFORMERS": "لم يتم تكوين محولات.",
+        "SOLAR": {
+            "TITLE": "محطات الطاقة الشمسية",
+            "SUBTITLE": "مراقبة أصول الطاقة المتجددة",
+            "ADD_BUTTON": "إضافة محطة طاقة شمسية",
+            "TOTAL_CAPACITY": "إجمالي السعة",
+            "DAILY_PRODUCTION": "الإنتاج اليومي",
+            "CO2_SAVED": "توفير CO2",
+            "PANELS": "الألواح"
+        },
+        "REGISTRY": {
+            "TITLE": "سجل الأصول",
+            "SUBTITLE": "التتبع المالي للأصول الثابتة",
+            "REGISTER_ASSET": "تسجيل أصل",
+            "RUN_DEPRECIATION": "تشغيل الإهلاك",
+            "TOTAL_VALUE": "إجمالي قيمة الأصول",
+            "ACC_DEPRECIATION": "الإهلاك المتراكم",
+            "NEW_ACQUISITIONS": "عمليات استحواذ جديدة",
+            "ASSET_CODE": "رمز الأصل",
+            "PURCHASE_DATE": "تاريخ الشراء",
+            "CURRENT_VALUE": "القيمة الحالية",
+            "DEPRECIATION": "إهلاك",
+            "DISPOSE": "تخلص"
+        },
+        "MAINTENANCE": {
+            "TITLE": "طلبات الصيانة",
+            "SUBTITLE": "تتبع وإدارة أوامر الإصلاح",
+            "NEW_REQUEST": "طلب جديد",
+            "OPEN_REQUESTS": "طلبات مفتوحة",
+            "URGENT_CRITICAL": "عاجل / حرج",
+            "FIXED_THIS_MONTH": "تم إصلاحه هذا الشهر",
+            "ID": "المعرف",
+            "ISSUE": "المشكلة",
+            "ASSET": "الأصل",
+            "PRIORITY": "الأولوية",
+            "DETAILS": "تفاصيل",
+            "ASSIGN": "تعيين"
+        },
+        "MAP": {
+            "TITLE": "خريطة الشبكة",
+            "SUBTITLE": "تمثيل مرئي للتوزيع الكهربائي",
+            "ADD_NODE": "إضافة عقدة",
+            "DRAW_CABLE": "رسم كابل",
+            "PLACEHOLDER": "واجهة الخريطة",
+            "PHASE_3_MSG": "سيتم دمج الخريطة التفاعلية هنا في المرحلة 3.",
+            "NODES": "العقد",
+            "CABLES": "الكابلات"
+        },
+        "INVENTORY": {
+            "TITLE": "مخزون قطع الغيار",
+            "SUBTITLE": "إدارة المخزون وقطع الصيانة",
+            "ADD_PART": "إضافة قطعة",
+            "STOCK_TAKE": "جرد المخزون",
+            "TOTAL_ITEMS": "إجمالي العناصر",
+            "LOW_STOCK_ALERTS": "تنبيهات انخفاض المخزون",
+            "INVENTORY_VALUE": "قيمة المخزون",
+            "PART_CODE": "رمز القطعة",
+            "STOCK_LEVEL": "مستوى المخزون",
+            "UNIT_COST": "تكلفة الوحدة",
+            "LOW_STOCK": "مخزون منخفض",
+            "MIN": "الحد الأدنى",
+            "ADJUST": "تعديل"
+        }
+    },
+    "TOPBAR": {
+        "DASHBOARD": "لوحة المعلومات",
+        "SEARCH_PLACEHOLDER": "بحث..."
+    },
+    "LOGIN": {
+        "WELCOME_BACK": "مرحباً بعودتك",
+        "SIGN_IN_SUBTITLE": "سجل الدخول للوصول إلى لوحة التحكم",
+        "EMAIL_LABEL": "البريد الإلكتروني",
+        "EMAIL_PLACEHOLDER": "name@company.com",
+        "PASSWORD_LABEL": "كلمة المرور",
+        "FORGOT_PASSWORD": "نسيت كلمة المرور؟",
+        "SIGN_IN_BUTTON": "تسجيل الدخول",
+        "OR_CONTINUE_WITH": "أو استمر باستخدام",
+        "NO_ACCOUNT": "ليس لديك حساب؟",
+        "CREATE_ONE": "أنشئ حساباً الآن",
+        "ERROR_TITLE": "خطأ في تسجيل الدخول",
+        "ERROR_AUTH_FAILED": "فشل المصادقة",
+        "ERROR_NETWORK": "خطأ في الشبكة: هل الخادم الخلفي يعمل؟",
+        "ERROR_INVALID_CREDENTIALS": "البريد الإلكتروني أو كلمة المرور غير صحيحين"
+    },
+    "ORGANIZATION": {
+        "PROFILE": {
+            "TITLE": "نظرة عامة تنفيذية",
+            "DESCRIPTION": "مقاييس الأداء في الوقت الفعلي وإعدادات المنظمة.",
+            "VERIFIED_ID": "معرف موثق",
+            "REVENUE": "إجمالي الإيرادات",
+            "ACTIVE_STATIONS": "المحطات النشطة",
+            "EFFICIENCY": "الكفاءة",
+            "SYSTEM_ALERTS": "تنبيهات النظام",
+            "REVENUE_TREND": "اتجاه الإيرادات",
+            "IDENTITY_TITLE": "هوية المنظمة",
+            "SAVE_CHANGES": "حفظ التغييرات",
+            "NAME": "اسم العمل",
+            "NAME_PLACEHOLDER": "مثال: شركة القمة",
+            "TAX_ID": "الرقم الضريبي",
+            "TAX_ID_PLACEHOLDER": "الرقم الضريبي",
+            "EMAIL": "البريد الإلكتروني",
+            "EMAIL_PLACEHOLDER": "name@company.com",
+            "ADDRESS": "العنوان",
+            "ADDRESS_PLACEHOLDER": "عنوان المقر الرئيسي",
+            "SYSTEM_STATUS": "حالة النظام",
+            "ALL_OPERATIONAL": "جميع الأنظمة تعمل",
+            "CLOUD_MSG": "السحابة المؤسسية تعمل بأقصى أداء. الصيانة المجدولة التالية خلال 14 يومًا.",
+            "RECENT_ACTIVITY": "النشاط الأخير",
+            "DATA_SYNC": "اكتملت مزامنة البيانات",
+            "SUCCESS": "نجاح",
+            "PROFILE_UPDATED": "تم تحديث الملف الشخصي",
+            "ERROR": "خطأ",
+            "UPDATE_FAILED": "فشل التحديث",
+            "CREATED": "تم إنشاء العمل",
+            "CREATION_FAILED": "فشل الإنشاء"
+        },
+        "TREE": {
+            "TITLE": "الهيكل التنظيمي",
+            "ADD_COMPANY": "إضافة شركة",
+            "REFRESH": "تحديث",
+            "COMPANY": "شركة",
+            "BRANCH": "فرع",
+            "STATION": "محطة"
+        },
+        "STATIONS": {
+            "TITLE": "المحطات",
+            "SUBTITLE": "مراقبة وإدارة الوحدات التشغيلية.",
+            "NEW_STATION": "محطة جديدة",
+            "TOTAL_STATIONS": "إجمالي المحطات",
+            "OPERATIONAL": "تشغيلية",
+            "IN_MAINTENANCE": "قيد الصيانة",
+            "TOTAL_ASSETS": "إجمالي الأصول",
+            "DESC_TOTAL": "الوحدات المسجلة",
+            "DESC_OPERATIONAL": "تعمل بكامل طاقتها",
+            "DESC_MAINTENANCE": "تحتاج إلى انتباه",
+            "DESC_ASSETS": "المولدات والألواح الشمسية",
+            "TABLE": {
+                "NAME_ID": "الاسم والمعرف",
+                "TYPE": "النوع",
+                "LOCATION": "الموقع",
+                "ASSETS": "الأصول",
+                "ACTIONS": "إجراءات",
+                "EMPTY_TITLE": "لا توجد محطات",
+                "EMPTY_DESC": "ابدأ بإنشاء محطة جديدة.",
+                "CREATE_BUTTON": "إنشاء محطة",
+                "NO_ASSETS": "لا توجد أصول"
+            },
+            "FORM": {
+                "EDIT_TITLE": "تعديل المحطة",
+                "NEW_TITLE": "محطة جديدة",
+                "NAME_LABEL": "اسم المحطة",
+                "NAME_PLACEHOLDER": "أدخل اسم المحطة",
+                "REQUIRED_NAME": "الاسم مطلوب.",
+                "TYPE_LABEL": "نوع المحطة",
+                "TYPE_PLACEHOLDER": "اختر نوعاً",
+                "LOCATION_LABEL": "الموقع",
+                "LOCATION_PLACEHOLDER": "المدينة أو الإحداثيات",
+                "ASSETS_LABEL": "الأصول المتاحة",
+                "GENERATORS": "مولدات",
+                "SOLAR": "ألواح شمسية",
+                "CANCEL": "إلغاء",
+                "SAVE": "حفظ المحطة",
+                "TYPE_OPT": {
+                    "GEN_DIST": "توليد وتوزيع",
+                    "SOLAR": "طاقة شمسية",
+                    "DIST_ONLY": "توزيع فقط"
+                }
+            },
+            "CONFIRM": {
+                "HEADER": "تأكيد",
+                "MESSAGE": "هل أنت متأكد أنك تريد حذف {{name}}؟",
+                "DELETED_TITLE": "نجاح",
+                "DELETED_MSG": "تم حذف المحطة",
+                "UPDATED_TITLE": "نجاح",
+                "UPDATED_MSG": "تم تحديث المحطة",
+                "CREATED_TITLE": "نجاح",
+                "CREATED_MSG": "تم إنشاء المحطة"
+            }
+        }
+    },
+    "ACCOUNTING": {
+        "COA": {
+            "TITLE": "دليل الحسابات",
+            "ADD_ACCOUNT": "إضافة حساب",
+            "TABLE": {
+                "CODE": "الرمز",
+                "NAME": "الاسم",
+                "TYPE": "النوع",
+                "BALANCE": "الرصيد",
+                "ACTIONS": "إجراءات"
+            }
+        },
+        "JOURNAL": {
+            "TITLE": "قيد يومية جديد",
+            "DATE": "التاريخ",
+            "DESCRIPTION": "الوصف",
+            "REFERENCE": "المرجع",
+            "TABLE": {
+                "ACCOUNT": "الحساب",
+                "DEBIT": "مدين",
+                "CREDIT": "دائن",
+                "DESCRIPTION": "الوصف",
+                "ACTIONS": "إجراءات",
+                "ACCOUNT_PLACEHOLDER": "معرف الحساب",
+                "TOTALS": "الإجماليات:"
+            },
+            "ADD_LINE": "إضافة سطر",
+            "SAVE_DRAFT": "حفظ كمسودة",
+            "POST": "ترحيل",
+            "NOT_BALANCED": "القيد غير متوازن! الفرق: ",
+            "SAVED": "تم حفظ القيد!",
+            "ERROR": "خطأ: "
+        }
+    },
+    "ADMIN": {
+        "USERS": {
+            "KPI": {
+                "TOTAL": "إجمالي المستخدمين",
+                "TOTAL_DESC": "المستخدمين المسجلين",
+                "ACTIVE": "المستخدمين النشطين",
+                "ACTIVE_DESC": "نشط في آخر 30 يوم",
+                "NEW": "مستخدمين جدد",
+                "NEW_DESC": "انضموا هذا الشهر",
+                "PENDING": "قيد الانتظار",
+                "PENDING_DESC": "في انتظار الموافقة"
+            },
+            "TITLE": "إدارة المستخدمين",
+            "SUBTITLE": "إدارة وصول المستخدمين والأدوار",
+            "ADD_USER": "إضافة مستخدم",
+            "TABLE": {
+                "USER": "المستخدم",
+                "ROLE": "الدور",
+                "ORG": "المنظمة",
+                "STATUS": "الحالة",
+                "ACTIONS": "إجراءات"
+            },
+            "STATUS": {
+                "ACTIVE": "نشط",
+                "INACTIVE": "غير نشط"
+            },
+            "DIALOG": {
+                "TITLE": "تفاصيل المستخدم",
+                "USERNAME": "اسم المستخدم",
+                "EMAIL": "البريد الإلكتروني",
+                "ROLE": "الدور",
+                "CANCEL": "إلغاء",
+                "SAVE": "حفظ"
+            },
+            "MESSAGES": {
+                "SUCCESS": "نجاح",
+                "UPDATED": "تم تحديث المستخدم",
+                "ERROR": "خطأ",
+                "UPDATE_FAILED": "فشل تحديث المستخدم",
+                "CREATED": "تم إنشاء المستخدم",
+                "CREATE_FAILED": "فشل إنشاء المستخدم"
+            }
+        },
+        "ROLES": {
+            "TITLE": "إدارة الأدوار",
+            "ADD_ROLE": "إضافة دور",
+            "TABLE": {
+                "CODE": "الرمز",
+                "NAME": "الاسم",
+                "DESC": "الوصف",
+                "STATUS": "الحالة",
+                "ACTIONS": "إجراءات"
+            },
+            "DIALOG": {
+                "TITLE": "تفاصيل الدور",
+                "CODE": "الرمز",
+                "NAME": "الاسم",
+                "DESC": "الوصف",
+                "CANCEL": "إلغاء",
+                "SAVE": "حفظ"
+            },
+            "MESSAGES": {
+                "SUCCESS": "نجاح",
+                "DELETED": "تم حذف الدور",
+                "ERROR": "خطأ",
+                "DELETE_FAILED": "فشل حذف الدور",
+                "UPDATED": "تم تحديث الدور",
+                "CREATED": "تم إنشاء الدور"
+            }
+        }
+    },
+    "SETTINGS": {
+        "TITLE": "إعدادات النظام",
+        "MODULES": {
+            "GENERAL": "عام",
+            "ACCOUNTING": "المحاسبة",
+            "ORGANIZATION": "المنظمة"
+        },
+        "TABLE": {
+            "KEY": "المفتاح",
+            "VALUE": "القيمة",
+            "DESC": "الوصف"
+        },
+        "MESSAGES": {
+            "SUCCESS": "نجاح",
+            "UPDATED": "تم تحديث الإعدادات"
+        }
+    },
+    "RECONCILIATION": {
+        "CENTER": {
+            "TITLE": "مركز التسوية",
+            "INCOMING_TITLE": "المعاملات الواردة",
+            "OUTGOING_TITLE": "المعاملات الصادرة",
+            "MESSAGES": {
+                "ADDED_TITLE": "تمت إضافة المعاملة",
+                "ADDED_MSG": "تمت إضافة المعاملة إلى السلة",
+                "CLEARED_TITLE": "تم إفراغ السلة",
+                "CLEARED_MSG": "تمت إزالة جميع العناصر من السلة",
+                "SUCCESS_TITLE": "نجاح",
+                "MATCHED_MSG": "تم تنفيذ التسوية بنجاح",
+                "ERROR": "خطأ في التسوية"
+            }
+        },
+        "TRANSACTIONS": {
+            "TABLE": {
+                "DATE": "التاريخ",
+                "DESC": "الوصف",
+                "AMOUNT": "المبلغ",
+                "ACTION": "إجراء"
+            },
+            "ADD_SELECTED": "إضافة المحدد"
+        },
+        "BASKET": {
+            "TITLE": "سلة التسوية",
+            "TABLE": {
+                "SIDE": "الجانب",
+                "DESC": "الوصف",
+                "AMOUNT": "المبلغ"
+            },
+            "SIDES": {
+                "DEBIT": "وارد",
+                "CREDIT": "صادر"
+            },
+            "TOTAL_DEBIT": "إجمالي الوارد",
+            "TOTAL_CREDIT": "إجمالي الصادر",
+            "DIFFERENCE": "الفرق",
+            "CLEAR": "إفراغ السلة",
+            "RECONCILE": "تسوية"
+        }
+    }
+}

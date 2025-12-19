@@ -1,0 +1,140 @@
+@import "tailwindcss";
+@import "primeicons/primeicons.css";
+
+:root {
+  /* Primary Brand - Royal Blue for clarity and strength */
+  --primary-50: #eff6ff;
+  --primary-100: #dbeafe;
+  --primary-200: #bfdbfe;
+  --primary-300: #93c5fd;
+  --primary-400: #60a5fa;
+  --primary-500: #3b82f6;
+  --primary-600: #2563eb; /* Royal Blue Main */
+  --primary-700: #1d4ed8;
+  --primary-800: #1e40af;
+  --primary-900: #1e3a8a;
+  --primary-950: #172554;
+
+  /* Surface / Backgrounds - Pure High Contrast */
+  --surface-0: #ffffff;
+  --surface-50: #f8fafc; /* Very light slate for contrast backgrounds */
+  --surface-100: #f1f5f9;
+  --surface-200: #e2e8f0;
+  --surface-300: #cbd5e1;
+  --surface-400: #94a3b8;
+  --surface-500: #64748b;
+  --surface-600: #475569;
+  --surface-700: #334155;
+  --surface-800: #1e293b; /* Dark Slate for Text */
+  --surface-900: #0f172a;
+  --surface-950: #020617;
+
+  /* Semantic Colors */
+  --success: #16a34a; /* Green-600 */
+  --warning: #ca8a04; /* Yellow-600 */
+  --danger: #dc2626; /* Red-600 */
+  --info: #2563eb;   /* Blue-600 */
+
+  /* Glassmorphism - Retained for overlays but sharper */
+  --glass-bg: rgba(255, 255, 255, 0.95);
+  --glass-border: rgba(226, 232, 240, 0.8);
+  --glass-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+:root.dark {
+  /* Primary Brand - Inverted brightness for dark mode if needed, usually kept similar or adjusted for contrast */
+  /* Keeping primary mostly same but can adjust --primary-50 to be darker if it was used as bg, but usually primary is for accents */
+  
+  /* Surface / Backgrounds - Inverted */
+  --surface-0: #020617; /* Was 950 */
+  --surface-50: #0f172a; /* Was 900 */
+  --surface-100: #1e293b; /* Was 800 */
+  --surface-200: #334155; /* Was 700 */
+  --surface-300: #475569; /* Was 600 */
+  --surface-400: #64748b; /* Was 500 */
+  --surface-500: #94a3b8; /* Was 400 */
+  --surface-600: #cbd5e1; /* Was 300 */
+  --surface-700: #e2e8f0; /* Was 200 */
+  --surface-800: #f1f5f9; /* Was 100 */
+  --surface-900: #f8fafc; /* Was 50 */
+  --surface-950: #ffffff; /* Was 0 */
+  
+  /* Glassmorphism Dark */
+  --glass-bg: rgba(15, 23, 42, 0.95);
+  --glass-border: rgba(51, 65, 85, 0.8);
+}
+
+@theme {
+  --color-primary-50: var(--primary-50);
+  --color-primary-100: var(--primary-100);
+  --color-primary-200: var(--primary-200);
+  --color-primary-300: var(--primary-300);
+  --color-primary-400: var(--primary-400);
+  --color-primary-500: var(--primary-500);
+  --color-primary-600: var(--primary-600);
+  --color-primary-700: var(--primary-700);
+  --color-primary-800: var(--primary-800);
+  --color-primary-900: var(--primary-900);
+  --color-primary-950: var(--primary-950);
+  --color-primary-900: var(--primary-900);
+  --color-primary-950: var(--primary-950);
+  
+  --color-surface-0: var(--surface-0);
+  --color-surface-50: var(--surface-50);
+  --color-surface-100: var(--surface-100);
+  --color-surface-200: var(--surface-200);
+  --color-surface-300: var(--surface-300);
+  --color-surface-400: var(--surface-400);
+  --color-surface-500: var(--surface-500);
+  --color-surface-600: var(--surface-600);
+  --color-surface-700: var(--surface-700);
+  --color-surface-800: var(--surface-800);
+  --color-surface-900: var(--surface-900);
+  --color-surface-950: var(--surface-950);
+  
+  --font-sans: 'Cairo', system-ui, sans-serif;
+  --font-display: 'Cairo', system-ui, sans-serif;
+}
+
+@layer utilities {
+  .glass-panel {
+    background: var(--surface-0);
+    border: 1px solid var(--surface-200);
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  }
+
+  .glass-card {
+    background: var(--surface-0);
+    border: 1px solid var(--surface-200);
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease-in-out;
+  }
+
+  .glass-card:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border-color: var(--primary-200);
+    transform: translateY(-1px);
+  }
+
+  .text-gradient {
+    color: var(--primary-700); /* Flat strong color for high contrast */
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--surface-50);
+  color: var(--surface-800); /* Dark Slate Text */
+  font-weight: 400; /* Regular */
+  line-height: 1.6; /* Increased for Arabic readability */
+  font-size: 16px;  /* Good base size */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--surface-900);
+  letter-spacing: normal; /* Removed negative spacing for Arabic compatibility */
+}

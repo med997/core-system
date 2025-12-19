@@ -1,0 +1,982 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== Core System Tables ====================
+
+// 1.1 إدارة المجموعات (Businesses)
+model CoreBusiness {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String  @db.VarChar(255)
+  logo      String? @db.VarChar(500)
+  address   String? @db.Text
+  phone     String? @db.VarChar(20)
+  email     String? @db.VarChar(255)
+  taxNumber String? @map("tax_number") @db.VarChar(50)
+  settings  Json?   @db.JsonB
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  stations       CoreStation[]
+  users          CoreUser[]
+  roles          CoreRole[]
+  accounts       CoreAccount[]
+  costCenters    CoreCostCenter[]
+  journalEntries CoreJournalEntry[]
+
+  // 03-Assets Relations
+  assets           CoreAsset[]
+  solarStations    CoreSolarStation[]
+  technicians      CoreTechnician[]
+  contractors      CoreContractor[]
+  spareParts       CoreSparePart[]
+  maintenancePlans CoreMaintenancePlan[]
+  workOrders       CoreWorkOrder[]
+
+  // 04-Billing Relations
+  customers         CoreCustomer[]
+  financialEntities CoreFinancialEntity[]
+
+  // 06-Projects Relations
+  projects CoreProject[]
+
+  @@map("businesses")
+}
+
+// 1.2 إدارة المحطات (Stations)
+model CoreStation {
+  id            String   @id @default(uuid()) @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  name          String   @db.VarChar(255)
+  type          String   @db.VarChar(50) // generation_distribution, solar
+  location      String?  @db.VarChar(255)
+  latitude      Decimal? @db.Decimal(10, 8)
+  longitude     Decimal? @db.Decimal(11, 8)
+  hasGenerators Boolean  @default(false) @map("has_generators")
+  hasSolar      Boolean  @default(false) @map("has_solar")
+  settings      Json?    @db.JsonB
+  isActive      Boolean  @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  business       CoreBusiness       @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  journalEntries CoreJournalEntry[]
+
+  // 03-Assets & Maintenance Relations
+  generators          CoreGenerator[]
+  transformers        CoreTransformer[]
+  controlPanels       CoreControlPanel[]
+  solarStations       CoreSolarStation[] // Linked Solar Stations
+  distributionBoxes   CoreDistributionBox[]
+  maintenanceRequests CoreMaintenanceRequest[]
+  workOrders          CoreWorkOrder[]
+  assets              CoreAsset[]
+  CoreMeter           CoreMeter[]
+  projects            CoreProject[]
+
+  @@index([businessId])
+  @@map("stations")
+}
+
+// 1.3 الإعدادات العامة
+model CoreSetting {
+  id         String  @id @default(uuid()) @db.Uuid
+  businessId String? @map("business_id") @db.Uuid
+  stationId  String? @map("station_id") @db.Uuid
+  key        String  @db.VarChar(100)
+  value      Json    @db.JsonB
+  category   String  @db.VarChar(50) // general, billing, accounting, notifications, integration
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([businessId, stationId, key], map: "unique_setting_key")
+  @@map("settings")
+}
+
+// 2.1 إدارة المستخدمين
+model CoreUser {
+  id           String  @id @default(uuid()) @db.Uuid
+  businessId   String? @map("business_id") @db.Uuid
+  name         String  @db.VarChar(255)
+  email        String  @unique @db.VarChar(255)
+  phone        String? @db.VarChar(20)
+  username     String  @unique @db.VarChar(50) // Kept for auth compatibility if needed
+  passwordHash String  @map("password_hash") @db.VarChar(255)
+
+  scopeType String? @map("scope_type") @db.VarChar(20) // business, station
+  scopeIds  Json?   @map("scope_ids") @db.JsonB
+
+  isOwner     Boolean   @default(false) @map("is_owner")
+  isActive    Boolean   @default(true) @map("is_active")
+  lastLoginAt DateTime? @map("last_login")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  business  CoreBusiness?  @relation(fields: [businessId], references: [id])
+  sessions  CoreSession[]
+  userRoles CoreUserRole[]
+
+  reconciliationBasketItems ReconciliationBasket[]
+  panelLayouts              UserPanelLayout[]
+  managedProjects           CoreProject[]
+
+  @@index([businessId])
+  @@index([email])
+  @@map("users")
+}
+
+// 2.2 إدارة الأدوار
+model CoreRole {
+  id          String  @id @default(uuid()) @db.Uuid
+  businessId  String? @map("business_id") @db.Uuid
+  code        String? @unique @db.VarChar(50) // Keep code for system roles logic
+  name        String  @db.VarChar(100)
+  description String? @db.Text
+  isSystem    Boolean @default(false) @map("is_system")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  business        CoreBusiness?        @relation(fields: [businessId], references: [id])
+  rolePermissions CoreRolePermission[]
+  userRoles       CoreUserRole[]
+
+  @@map("roles")
+}
+
+// 2.3 إدارة الصلاحيات
+model CorePermission {
+  id          String  @id @default(uuid()) @db.Uuid
+  module      String  @db.VarChar(50)
+  action      String  @db.VarChar(50)
+  name        String  @db.VarChar(100)
+  description String? @db.Text
+  code        String? @unique @db.VarChar(100) // Kept for easier lookup in code
+
+  roles CoreRolePermission[]
+
+  @@unique([module, action], map: "unique_permission_action")
+  @@map("permissions")
+}
+
+model CoreRolePermission {
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       CoreRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission CorePermission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model CoreUserRole {
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+
+  user CoreUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role CoreRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+// 3.1 شجرة الحسابات
+model CoreAccount {
+  id            String  @id @default(uuid()) @db.Uuid
+  businessId    String  @map("business_id") @db.Uuid
+  parentId      String? @map("parent_id") @db.Uuid
+  code          String  @db.VarChar(20)
+  name          String  @db.VarChar(255)
+  type          String  @db.VarChar(20) // asset, liability, equity, revenue, expense
+  nature        String  @db.VarChar(10) // debit, credit
+  level         Int     @default(1)
+  isParent      Boolean @default(false) @map("is_parent")
+  isActive      Boolean @default(true) @map("is_active")
+  systemAccount String? @map("system_account") @db.VarChar(50)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  business     CoreBusiness      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  parent       CoreAccount?      @relation("AccountHierarchy", fields: [parentId], references: [id])
+  children     CoreAccount[]     @relation("AccountHierarchy")
+  journalLines CoreJournalLine[]
+
+  // For Clearing functionality
+  isClearingAccount        Boolean       @default(false) @map("is_clearing_account")
+  linkedPermanentAccountId String?       @map("linked_permanent_account_id") @db.Uuid
+  linkedPermanentAccount   CoreAccount?  @relation("ClearingToPermanent", fields: [linkedPermanentAccountId], references: [id])
+  clearingAccounts         CoreAccount[] @relation("ClearingToPermanent")
+
+  reconciliationBasketItems ReconciliationBasket[]
+  debitTransactions         DailyTransaction[]     @relation("DebitClearing")
+  creditTransactions        DailyTransaction[]     @relation("CreditClearing")
+
+  @@unique([businessId, code], map: "unique_account_code_per_business")
+  @@index([parentId])
+  @@map("accounts")
+}
+
+// 3.2 القيود اليومية
+model CoreJournalEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  stationId     String?  @map("station_id") @db.Uuid
+  entryNumber   String   @map("entry_number") @db.VarChar(20)
+  entryDate     DateTime @map("entry_date") @db.Date
+  description   String?  @db.Text
+  referenceType String?  @map("reference_type") @db.VarChar(50)
+  referenceId   String?  @map("reference_id") @db.Uuid
+  sourceSystem  String?  @map("source_system") @db.VarChar(50)
+
+  totalDebit  Decimal @map("total_debit") @db.Decimal(15, 2)
+  totalCredit Decimal @map("total_credit") @db.Decimal(15, 2)
+  status      String  @default("draft") @db.VarChar(20) // draft, posted, void
+
+  postedBy  String?   @map("posted_by") @db.Uuid
+  postedAt  DateTime? @map("posted_at")
+  createdBy String    @map("created_by") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  business CoreBusiness      @relation(fields: [businessId], references: [id])
+  station  CoreStation?      @relation(fields: [stationId], references: [id])
+  lines    CoreJournalLine[]
+
+  @@unique([businessId, entryNumber], map: "unique_entry_number_per_business")
+  @@map("journal_entries")
+}
+
+model CoreJournalLine {
+  id             String  @id @default(uuid()) @db.Uuid
+  journalEntryId String  @map("journal_entry_id") @db.Uuid
+  accountId      String  @map("account_id") @db.Uuid
+  debit          Decimal @default(0) @db.Decimal(15, 2)
+  credit         Decimal @default(0) @db.Decimal(15, 2)
+  description    String? @db.Text
+  costCenterId   String? @map("cost_center_id") @db.Uuid
+
+  journalEntry CoreJournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account      CoreAccount      @relation(fields: [accountId], references: [id])
+  costCenter   CoreCostCenter?  @relation(fields: [costCenterId], references: [id])
+
+  @@map("journal_entry_lines")
+}
+
+// 3.4 مراكز التكلفة
+model CoreCostCenter {
+  id         String  @id @default(uuid()) @db.Uuid
+  businessId String  @map("business_id") @db.Uuid
+  stationId  String? @map("station_id") @db.Uuid
+  code       String  @db.VarChar(20)
+  name       String  @db.VarChar(255)
+  type       String  @db.VarChar(50) // station, department, project
+  isActive   Boolean @default(true) @map("is_active")
+
+  parentId String?          @map("parent_id") @db.Uuid
+  parent   CoreCostCenter?  @relation("CostCenterHierarchy", fields: [parentId], references: [id])
+  children CoreCostCenter[] @relation("CostCenterHierarchy")
+
+  journalLines CoreJournalLine[]
+  business     CoreBusiness      @relation(fields: [businessId], references: [id])
+
+  @@unique([businessId, code], map: "unique_cost_center_code_per_business")
+  @@map("cost_centers")
+}
+
+// ----------------------------------------------------
+// Auxiliary Tables (Sessions, Reconciliation, etc.)
+// ----------------------------------------------------
+
+model CoreSession {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  token        String   @unique @db.VarChar(500)
+  refreshToken String?  @map("refresh_token") @db.VarChar(500)
+  ipAddress    String?  @map("ip_address") @db.VarChar(50)
+  userAgent    String?  @map("user_agent") @db.Text
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user CoreUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// Reconciliation basket & Transactions (Spec 4.x)
+model DailyTransaction {
+  id              String   @id @default(uuid()) @db.Uuid
+  transactionDate DateTime @map("transaction_date") @db.Date
+  amount          Decimal  @db.Decimal(15, 2)
+  description     String?  @db.Text
+  referenceNumber String?  @map("reference_number") @db.VarChar(50)
+
+  debitClearingAccountId  String @map("debit_clearing_account_id") @db.Uuid
+  creditClearingAccountId String @map("credit_clearing_account_id") @db.Uuid
+
+  debitClearingAccount  CoreAccount @relation("DebitClearing", fields: [debitClearingAccountId], references: [id])
+  creditClearingAccount CoreAccount @relation("CreditClearing", fields: [creditClearingAccountId], references: [id])
+
+  reconciliationStatus      String                       @default("pending") @map("reconciliation_status") @db.VarChar(20)
+  reconciliationId          String?                      @map("reconciliation_id") @db.Uuid
+  reconciliation            FlexibleReconciliationGroup? @relation(fields: [reconciliationId], references: [id])
+  matchId                   String?                      @map("match_id") @db.Uuid
+  reconciliationBasketItems ReconciliationBasket[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("daily_transactions")
+}
+
+model FlexibleReconciliationGroup {
+  id        String  @id @default(uuid()) @db.Uuid
+  sessionId String? @map("session_id") @db.Uuid
+
+  totalDebit  Decimal @map("total_debit") @db.Decimal(15, 2)
+  totalCredit Decimal @map("total_credit") @db.Decimal(15, 2)
+  status      String  @default("pending") @db.VarChar(20)
+
+  createdBy    String    @map("created_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at")
+  reconciledAt DateTime? @map("reconciled_at")
+  reconciledBy String?   @map("reconciled_by") @db.Uuid
+  notes        String?   @db.Text
+
+  transactions DailyTransaction[]
+
+  @@map("flexible_reconciliation_groups")
+}
+
+model ReconciliationBasket {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  sessionId         String?  @map("session_id") @db.Uuid
+  transactionId     String   @map("transaction_id") @db.Uuid
+  side              String   @db.VarChar(10) // debit, credit
+  amount            Decimal  @db.Decimal(15, 2)
+  clearingAccountId String   @map("clearing_account_id") @db.Uuid
+  addedAt           DateTime @default(now()) @map("added_at")
+
+  user            CoreUser         @relation(fields: [userId], references: [id])
+  transaction     DailyTransaction @relation(fields: [transactionId], references: [id])
+  clearingAccount CoreAccount      @relation(fields: [clearingAccountId], references: [id])
+
+  @@unique([userId, transactionId])
+  @@index([userId])
+  @@map("reconciliation_basket")
+}
+
+model UserPanelLayout {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  layoutName String   @map("layout_name") @db.VarChar(100)
+  isDefault  Boolean  @default(false) @map("is_default")
+  panels     Json
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user CoreUser @relation(fields: [userId], references: [id])
+
+  @@unique([userId, layoutName])
+  @@map("user_panel_layouts")
+}
+
+// ==================== 03. Assets & Maintenance System ====================
+
+// --- 1. Technical Assets (Generators, etc) ---
+
+model CoreGenerator {
+  id           String    @id @default(uuid()) @db.Uuid
+  stationId    String    @map("station_id") @db.Uuid
+  code         String    @db.VarChar(50)
+  manufacturer String?   @db.VarChar(255)
+  model        String?   @db.VarChar(255)
+  year         Int?
+  capacityKva  Decimal?  @map("capacity_kva") @db.Decimal(10, 2)
+  capacityKw   Decimal?  @map("capacity_kw") @db.Decimal(10, 2)
+  fuelType     String?   @map("fuel_type") @db.VarChar(50)
+  serialNumber String?   @map("serial_number") @db.VarChar(100)
+  status       String    @default("active") @db.VarChar(50)
+  purchaseDate DateTime? @map("purchase_date") @db.Date
+  warrantyEnd  DateTime? @map("warranty_end") @db.Date
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  station    CoreStation              @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  components CoreGeneratorComponent[]
+  readings   CoreGeneratorReading[]
+
+  @@map("generators")
+}
+
+model CoreGeneratorComponent {
+  id            String    @id @default(uuid()) @db.Uuid
+  generatorId   String    @map("generator_id") @db.Uuid
+  componentType String    @map("component_type") @db.VarChar(50)
+  name          String    @db.VarChar(255)
+  serialNumber  String?   @map("serial_number") @db.VarChar(100)
+  installDate   DateTime? @map("install_date") @db.Date
+  status        String    @default("active") @db.VarChar(50)
+  lifespanHours Int?      @map("lifespan_hours")
+  currentHours  Int?      @map("current_hours")
+
+  generator CoreGenerator @relation(fields: [generatorId], references: [id], onDelete: Cascade)
+
+  @@map("generator_components")
+}
+
+model CoreGeneratorReading {
+  id              String   @id @default(uuid()) @db.Uuid
+  generatorId     String   @map("generator_id") @db.Uuid
+  readingTime     DateTime @default(now()) @map("reading_time")
+  runningHours    Decimal? @map("running_hours") @db.Decimal(10, 2)
+  fuelConsumption Decimal? @map("fuel_consumption") @db.Decimal(10, 2)
+
+  generator CoreGenerator @relation(fields: [generatorId], references: [id], onDelete: Cascade)
+
+  @@map("generator_readings")
+}
+
+model CoreControlPanel {
+  id        String @id @default(uuid()) @db.Uuid
+  stationId String @map("station_id") @db.Uuid
+  code      String @db.VarChar(50)
+  status    String @default("active") @db.VarChar(50)
+
+  station CoreStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@map("control_panels")
+}
+
+model CoreTransformer {
+  id        String @id @default(uuid()) @db.Uuid
+  stationId String @map("station_id") @db.Uuid
+  code      String @db.VarChar(50)
+  status    String @default("active") @db.VarChar(50)
+
+  station CoreStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@map("transformers")
+}
+
+// --- 2. Solar Assets ---
+
+model CoreSolarStation {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  stationId       String?  @map("station_id") @db.Uuid
+  name            String   @db.VarChar(255)
+  code            String   @db.VarChar(50)
+  totalCapacityKw Decimal? @map("total_capacity_kw") @db.Decimal(10, 2)
+
+  business  CoreBusiness     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  station   CoreStation?     @relation(fields: [stationId], references: [id])
+  panels    CoreSolarPanel[]
+  inverters CoreInverter[]
+
+  @@map("solar_stations")
+}
+
+model CoreSolarPanel {
+  id             String   @id @default(uuid()) @db.Uuid
+  solarStationId String   @map("solar_station_id") @db.Uuid
+  code           String   @db.VarChar(50)
+  capacityWatt   Decimal? @map("capacity_watt") @db.Decimal(10, 2)
+
+  solarStation CoreSolarStation @relation(fields: [solarStationId], references: [id], onDelete: Cascade)
+
+  @@map("solar_panels")
+}
+
+model CoreInverter {
+  id             String @id @default(uuid()) @db.Uuid
+  solarStationId String @map("solar_station_id") @db.Uuid
+  code           String @db.VarChar(50)
+
+  solarStation CoreSolarStation @relation(fields: [solarStationId], references: [id], onDelete: Cascade)
+
+  @@map("inverters")
+}
+
+// --- 3. Network Assets ---
+
+model CoreCable {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String?  @map("business_id") @db.Uuid
+  code         String   @db.VarChar(50)
+  name         String   @db.VarChar(255)
+  lengthMeters Decimal? @map("length_meters") @db.Decimal(10, 2)
+
+  // Polymorphic Start/End
+  startPointType String? @map("start_point_type")
+  startPointId   String? @map("start_point_id") @db.Uuid
+  endPointType   String? @map("end_point_type")
+  endPointId     String? @map("end_point_id") @db.Uuid
+
+  @@map("cables")
+}
+
+model CoreDistributionBox {
+  id        String @id @default(uuid()) @db.Uuid
+  stationId String @map("station_id") @db.Uuid
+  boxCode   String @map("box_code") @db.VarChar(50)
+  boxType   String @map("box_type") @db.VarChar(30)
+
+  station CoreStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@map("distribution_boxes")
+}
+
+// --- 4. Maintenace & Resources ---
+
+model CoreAsset {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  stationId    String?  @map("station_id") @db.Uuid
+  assetCode    String   @map("asset_code") @db.VarChar(50)
+  name         String   @db.VarChar(255)
+  purchaseCost Decimal? @map("purchase_cost") @db.Decimal(15, 2)
+
+  business            CoreBusiness             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  station             CoreStation?             @relation(fields: [stationId], references: [id])
+  maintenancerequests CoreMaintenanceRequest[]
+  workOrders          CoreWorkOrder[]
+
+  @@map("assets")
+}
+
+model CoreTechnician {
+  id         String @id @default(uuid()) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  name       String @db.VarChar(255)
+  code       String @db.VarChar(50)
+
+  business   CoreBusiness    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  workOrders CoreWorkOrder[]
+
+  @@map("technicians")
+}
+
+model CoreContractor {
+  id         String @id @default(uuid()) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  name       String @db.VarChar(255)
+
+  business CoreBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("contractors")
+}
+
+model CoreSparePart {
+  id         String @id @default(uuid()) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  partCode   String @map("part_code") @db.VarChar(50)
+  name       String @db.VarChar(255)
+
+  business CoreBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("spare_parts")
+}
+
+model CoreMaintenancePlan {
+  id         String @id @default(uuid()) @db.Uuid
+  businessId String @map("business_id") @db.Uuid
+  name       String @db.VarChar(255)
+
+  business CoreBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("maintenance_plans")
+}
+
+model CoreMaintenanceRequest {
+  id            String  @id @default(uuid()) @db.Uuid
+  stationId     String? @map("station_id") @db.Uuid
+  assetId       String? @map("asset_id") @db.Uuid
+  requestNumber String  @map("request_number") @db.VarChar(50)
+  title         String  @db.VarChar(255)
+
+  station    CoreStation?    @relation(fields: [stationId], references: [id])
+  asset      CoreAsset?      @relation(fields: [assetId], references: [id])
+  workOrders CoreWorkOrder[]
+
+  @@map("maintenance_requests")
+}
+
+model CoreWorkOrder {
+  id           String  @id @default(uuid()) @db.Uuid
+  businessId   String  @map("business_id") @db.Uuid
+  stationId    String? @map("station_id") @db.Uuid
+  requestId    String? @map("request_id") @db.Uuid
+  assetId      String? @map("asset_id") @db.Uuid
+  technicianId String? @map("technician_id") @db.Uuid
+
+  business   CoreBusiness            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  station    CoreStation?            @relation(fields: [stationId], references: [id])
+  request    CoreMaintenanceRequest? @relation(fields: [requestId], references: [id])
+  asset      CoreAsset?              @relation(fields: [assetId], references: [id])
+  technician CoreTechnician?         @relation(fields: [technicianId], references: [id])
+
+  @@map("work_orders")
+}
+
+// ==================== 04. Customers & Billing System ====================
+
+// --- 0. Prerequisites (Meters & Tariffs) ---
+
+model CoreMeter {
+  id           String    @id @default(uuid()) @db.Uuid
+  stationId    String?   @map("station_id") @db.Uuid
+  serialNumber String    @unique @map("serial_number") @db.VarChar(100)
+  type         String    @db.VarChar(50) // smart, traditional
+  model        String?   @db.VarChar(100)
+  status       String    @default("active") @db.VarChar(50)
+  installDate  DateTime? @map("install_date") @db.Date
+
+  station   CoreStation?   @relation(fields: [stationId], references: [id])
+  customers CoreCustomer[]
+
+  @@map("meters")
+}
+
+model CoreTariff {
+  id       String  @id @default(uuid()) @db.Uuid
+  name     String  @db.VarChar(100)
+  code     String  @unique @db.VarChar(50)
+  type     String  @db.VarChar(50) // residential, commercial, etc.
+  rate     Decimal @db.Decimal(10, 4)
+  isActive Boolean @default(true) @map("is_active")
+
+  customers CoreCustomer[]
+
+  @@map("tariffs")
+}
+
+// --- 1. Customer Management ---
+
+model CoreCustomer {
+  id             String  @id @default(uuid()) @db.Uuid
+  businessId     String  @map("business_id") @db.Uuid
+  customerNumber String  @unique @map("customer_number") @db.VarChar(20)
+  name           String  @db.VarChar(200)
+  nameEn         String? @map("name_en") @db.VarChar(200)
+  customerType   String  @map("customer_type") @db.VarChar(50) // residential, commercial, industrial, government, agricultural
+
+  // Identity
+  idType   String? @map("id_type") @db.VarChar(50)
+  idNumber String? @map("id_number") @db.VarChar(50)
+  mobile   String  @db.VarChar(20)
+  email    String? @db.VarChar(100)
+
+  // Location
+  address   String?  @db.Text
+  city      String?  @db.VarChar(100)
+  district  String?  @db.VarChar(100)
+  latitude  Decimal? @db.Decimal(10, 8)
+  longitude Decimal? @db.Decimal(11, 8)
+
+  // Service
+  meterId  String? @map("meter_id") @db.Uuid
+  tariffId String? @map("tariff_id") @db.Uuid
+
+  // Status
+  status      String  @default("active") @db.VarChar(20)
+  creditLimit Decimal @default(0) @map("credit_limit") @db.Decimal(15, 2)
+
+  // Subsidy
+  isSubsidized           Boolean @default(false) @map("is_subsidized")
+  subsidyProgramId       String? @map("subsidy_program_id") @db.Uuid
+  subsidyReferenceNumber String? @map("subsidy_reference_number") @db.VarChar(50)
+
+  // Relations
+  business       CoreBusiness        @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  meter          CoreMeter?          @relation(fields: [meterId], references: [id])
+  tariff         CoreTariff?         @relation(fields: [tariffId], references: [id])
+  subsidyProgram CoreSubsidyProgram? @relation(fields: [subsidyProgramId], references: [id])
+
+  contacts            CoreCustomerContact[]
+  addresses           CoreCustomerAddress[]
+  components          CoreCustomerComponent[]
+  componentHistory    CoreComponentHistory[]
+  subsidyQuotas       CoreSubsidyQuota[]
+  subscriptionRequest CoreSubscriptionRequest?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("customers")
+}
+
+model CoreCustomerContact {
+  id         String  @id @default(uuid()) @db.Uuid
+  customerId String  @map("customer_id") @db.Uuid
+  name       String  @db.VarChar(100)
+  position   String? @db.VarChar(100)
+  mobile     String? @db.VarChar(20)
+  email      String? @db.VarChar(100)
+  isPrimary  Boolean @default(false) @map("is_primary")
+
+  customer CoreCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_contacts")
+}
+
+model CoreCustomerAddress {
+  id          String  @id @default(uuid()) @db.Uuid
+  customerId  String  @map("customer_id") @db.Uuid
+  addressType String? @map("address_type") @db.VarChar(50)
+  address     String  @db.Text
+  city        String? @db.VarChar(100)
+  district    String? @db.VarChar(100)
+  isDefault   Boolean @default(false) @map("is_default")
+
+  customer CoreCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_addresses")
+}
+
+// --- 2. Customer Components ---
+
+model CoreCustomerComponent {
+  id                String  @id @default(uuid()) @db.Uuid
+  customerId        String  @map("customer_id") @db.Uuid
+  meterSerialNumber String? @map("meter_serial_number") @db.VarChar(100)
+  meterType         String? @map("meter_type") @db.VarChar(50)
+  breakerSerial     String? @map("breaker_serial") @db.VarChar(100)
+  sealNumber        String? @map("seal_number") @db.VarChar(50)
+
+  lastUpdatedAt DateTime @default(now()) @map("last_updated_at")
+
+  customer CoreCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_components")
+}
+
+model CoreComponentHistory {
+  id            String   @id @default(uuid()) @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  componentType String   @map("component_type") @db.VarChar(50)
+  actionType    String   @map("action_type") @db.VarChar(50) // installed, replaced
+  actionDate    DateTime @map("action_date") @db.Date
+  reason        String?  @db.VarChar(200)
+
+  customer CoreCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("component_history")
+}
+
+// --- 3. Subscription ---
+
+model CoreSubscriptionRequest {
+  id            String  @id @default(uuid()) @db.Uuid
+  requestNumber String  @unique @map("request_number") @db.VarChar(20)
+  customerId    String? @unique @map("customer_id") @db.Uuid // Optional until approved/created
+
+  customerName String @map("customer_name") @db.VarChar(200)
+  customerType String @map("customer_type") @db.VarChar(50)
+  mobile       String @db.VarChar(20)
+
+  status        String @default("pending_review") @db.VarChar(30)
+  paymentStatus String @default("pending") @map("payment_status") @db.VarChar(20)
+
+  subscriptionFee Decimal? @map("subscription_fee") @db.Decimal(15, 2)
+  connectionFee   Decimal? @map("connection_fee") @db.Decimal(15, 2)
+  depositAmount   Decimal? @map("deposit_amount") @db.Decimal(15, 2)
+  totalAmount     Decimal? @map("total_amount") @db.Decimal(15, 2)
+
+  customer CoreCustomer? @relation(fields: [customerId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("subscription_requests")
+}
+
+// --- 4. Subsidy Management ---
+
+model CoreSubsidyProgram {
+  id              String   @id @default(uuid()) @db.Uuid
+  code            String   @unique @db.VarChar(20)
+  name            String   @db.VarChar(100)
+  fundingEntity   String   @map("funding_entity") @db.VarChar(200)
+  monthlyQuotaKwh Decimal  @map("monthly_quota_kwh") @db.Decimal(10, 2)
+  ratePerKwh      Decimal? @map("rate_per_kwh") @db.Decimal(10, 4)
+  isActive        Boolean  @default(true) @map("is_active")
+
+  customers CoreCustomer[]
+  quotas    CoreSubsidyQuota[]
+
+  @@map("subsidy_programs")
+}
+
+model CoreSubsidyQuota {
+  id         String @id @default(uuid()) @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+  programId  String @map("program_id") @db.Uuid
+
+  year  Int
+  month Int
+
+  allocatedKwh Decimal  @map("allocated_kwh") @db.Decimal(10, 2)
+  consumedKwh  Decimal  @default(0) @map("consumed_kwh") @db.Decimal(10, 2)
+  remainingKwh Decimal? @map("remaining_kwh") @db.Decimal(10, 2)
+
+  customer       CoreCustomer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  subsidyProgram CoreSubsidyProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, year, month])
+  // ... (previous content)
+  @@map("subsidy_quotas")
+}
+
+// ==================== 05. Financial System ====================
+
+model CoreFinancialEntity {
+  id          String  @id @default(uuid()) @db.Uuid
+  businessId  String  @map("business_id") @db.Uuid
+  name        String  @db.VarChar(255)
+  type        String  @db.VarChar(50) // bank, cash, wallet
+  currency    String  @default("SAR") @db.VarChar(10)
+  balance     Decimal @default(0) @db.Decimal(15, 2)
+  description String? @db.Text
+
+  // Bank specific details
+  bankName      String? @map("bank_name") @db.VarChar(255)
+  accountNumber String? @map("account_number") @db.VarChar(100)
+  iban          String? @db.VarChar(100)
+
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  business CoreBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("financial_entities")
+}
+
+// ==================== 06. Projects & Planning System ====================
+
+model CoreProject {
+  id         String  @id @default(uuid()) @db.Uuid
+  businessId String  @map("business_id") @db.Uuid
+  stationId  String? @map("station_id") @db.Uuid
+  managerId  String? @map("manager_id") @db.Uuid
+
+  name        String  @db.VarChar(255)
+  type        String  @db.VarChar(50) // solar, infrastructure, etc.
+  description String? @db.Text
+
+  // Budget & Timeline
+  budget        Decimal? @db.Decimal(15, 2)
+  startDate     DateTime @map("start_date") @db.Date
+  endDate       DateTime @map("end_date") @db.Date
+  durationWeeks Int?     @map("duration_weeks")
+
+  status String @default("draft") @db.VarChar(50) // draft, approved, in_progress, completed, on_hold
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  business CoreBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  station  CoreStation? @relation(fields: [stationId], references: [id])
+  manager  CoreUser?    @relation(fields: [managerId], references: [id])
+
+  plans        CoreProjectPlan[]
+  milestones   CoreProjectMilestone[]
+  baselines    CoreProjectBaseline[]
+  criticalPath CoreCriticalPath?
+
+  @@map("projects")
+}
+
+model CoreProjectPlan {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  name      String   @db.VarChar(200)
+  budget    Decimal? @db.Decimal(15, 2)
+
+  project CoreProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks   CoreProjectTask[]
+
+  @@map("project_plans")
+}
+
+model CoreProjectTask {
+  id     String @id @default(uuid()) @db.Uuid
+  planId String @map("plan_id") @db.Uuid
+
+  name     String   @db.VarChar(255)
+  cost     Decimal? @db.Decimal(15, 2)
+  duration Int? // in days
+
+  startDate DateTime? @map("start_date") @db.Date
+  endDate   DateTime? @map("end_date") @db.Date
+
+  status   String @default("pending") @db.VarChar(50)
+  progress Int    @default(0)
+
+  plan CoreProjectPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("project_tasks")
+}
+
+model CoreProjectMilestone {
+  id        String @id @default(uuid()) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+
+  name        String  @db.VarChar(200)
+  description String? @db.Text
+
+  plannedDate DateTime  @map("planned_date") @db.Date
+  actualDate  DateTime? @map("actual_date") @db.Date
+
+  status     String  @default("pending") @db.VarChar(20)
+  isCritical Boolean @default(false) @map("is_critical")
+
+  project CoreProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_milestones")
+}
+
+model CoreCriticalPath {
+  id        String @id @default(uuid()) @db.Uuid
+  projectId String @unique @map("project_id") @db.Uuid
+
+  criticalTasks  Json      @map("critical_tasks") @db.JsonB
+  totalDuration  Int?      @map("total_duration")
+  earliestFinish DateTime? @map("earliest_finish") @db.Date
+  latestFinish   DateTime? @map("latest_finish") @db.Date
+
+  calculatedAt DateTime @default(now()) @map("calculated_at")
+
+  project CoreProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("critical_path_cache")
+}
+
+model CoreProjectBaseline {
+  id        String @id @default(uuid()) @db.Uuid
+  projectId String @map("project_id") @db.Uuid
+
+  baselineNumber Int     @default(1) @map("baseline_number")
+  name           String? @db.VarChar(100)
+  description    String? @db.Text
+
+  baselineData Json @map("baseline_data") @db.JsonB
+
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project CoreProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, baselineNumber])
+  @@map("project_baselines")
+}

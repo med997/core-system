@@ -1,0 +1,75 @@
+<div class="p-6 bg-surface-50 min-h-screen">
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.MAINTENANCE.TITLE' | translate }}</h1>
+      <p class="text-sm text-surface-500">{{ 'ASSETS.MAINTENANCE.SUBTITLE' | translate }}</p>
+    </div>
+    <div class="flex gap-2">
+      <button class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
+        <span>+ {{ 'ASSETS.MAINTENANCE.NEW_REQUEST' | translate }}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-orange-200">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.MAINTENANCE.OPEN_REQUESTS' | translate }}</div>
+      <div class="text-3xl font-bold text-orange-600 mt-2">{{ stats.open }}</div>
+    </div>
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-red-200">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.MAINTENANCE.URGENT_CRITICAL' | translate }}</div>
+      <div class="text-3xl font-bold text-red-600 mt-2">{{ stats.urgent }}</div>
+    </div>
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-green-200">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.MAINTENANCE.FIXED_THIS_MONTH' | translate }}</div>
+      <div class="text-3xl font-bold text-green-600 mt-2">{{ stats.completedMonth }}</div>
+    </div>
+  </div>
+
+  <!-- Requests Table -->
+  <div class="bg-surface-0 rounded-lg shadow overflow-hidden">
+    <table class="min-w-full divide-y divide-surface-200">
+      <thead class="bg-surface-50">
+        <tr>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.MAINTENANCE.ID' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.MAINTENANCE.ISSUE' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.MAINTENANCE.ASSET' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.MAINTENANCE.PRIORITY' | translate }}</th>
+          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.STATUS' | translate }}</th>
+          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.ACTIONS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody class="bg-surface-0 divide-y divide-surface-200">
+        <tr *ngFor="let req of requests">
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
+            {{ req.id }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-surface-900">
+            {{ req.title }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
+            {{ req.asset }}
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+              [ngClass]="{'bg-red-100 text-red-800': req.priority === 'Critical', 'bg-orange-100 text-orange-800': req.priority === 'High', 'bg-blue-100 text-blue-800': req.priority === 'Low'}">
+              {{ req.priority }}
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full border"
+              [ngClass]="{'border-surface-200 text-surface-500': req.status === 'Open', 'bg-yellow-50 border-yellow-200 text-yellow-700': req.status === 'In Progress'}">
+              {{ req.status }}
+            </span>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-end text-sm font-medium">
+            <button class="text-indigo-600 hover:text-indigo-900 me-3">{{ 'ASSETS.MAINTENANCE.DETAILS' | translate }}</button>
+            <button class="text-indigo-600 hover:text-indigo-900">{{ 'ASSETS.MAINTENANCE.ASSIGN' | translate }}</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
