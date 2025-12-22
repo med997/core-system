@@ -1,8 +1,7 @@
 
-
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import { Observable, from } from 'rxjs';
+import { TrpcService } from '../trpc/trpc.service';
 
 export interface Business {
     id: string;
@@ -29,37 +28,39 @@ export interface Station {
   providedIn: 'root'
 })
 export class OrganizationService {
-  private apiUrl = '/api';
-
-  constructor(private http: HttpClient) {}
+  private trpc = inject(TrpcService);
 
   // Business
-  getMyBusiness(): Observable<Business> {
-    return this.http.get<Business>(`${this.apiUrl}/business/my-business`);
+  getMyBusiness(): Observable<Business | null> {
+    return from(this.trpc.client.organizations.findMyBusiness.query()) as unknown as Observable<Business | null>;
   }
 
   createMyBusiness(data: any): Observable<Business> {
-    return this.http.post<Business>(`${this.apiUrl}/business/my-business`, data);
+    return from(this.trpc.client.organizations.createMyBusiness.mutate(data)) as unknown as Observable<Business>;
   }
 
   updateMyBusiness(data: any): Observable<Business> {
-    return this.http.put<Business>(`${this.apiUrl}/business/my-business`, data);
+    return from(this.trpc.client.organizations.updateMyBusiness.mutate(data)) as unknown as Observable<Business>;
   }
 
   // Stations
   getStations(): Observable<Station[]> {
-    return this.http.get<Station[]>(`${this.apiUrl}/stations`);
+    return from(this.trpc.client.organizations.getStations.query()) as unknown as Observable<Station[]>;
+  }
+
+  getStation(id: string): Observable<Station | null> {
+    return from(this.trpc.client.organizations.getStation.query({ id })) as unknown as Observable<Station | null>;
   }
 
   createStation(data: any): Observable<Station> {
-    return this.http.post<Station>(`${this.apiUrl}/stations`, data);
+    return from(this.trpc.client.organizations.createStation.mutate(data)) as unknown as Observable<Station>;
   }
 
   updateStation(id: string, data: any): Observable<Station> {
-    return this.http.put<Station>(`${this.apiUrl}/stations/${id}`, data);
+    return from(this.trpc.client.organizations.updateStation.mutate({ id, data })) as unknown as Observable<Station>;
   }
 
   deleteStation(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/stations/${id}`);
+    return from(this.trpc.client.organizations.deleteStation.mutate({ id }).then(() => undefined)) as Observable<void>;
   }
 }

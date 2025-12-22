@@ -1,18 +1,18 @@
 
 
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import { BehaviorSubject, Observable, from, tap } from 'rxjs';
+import { TrpcService } from '../trpc/trpc.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  private apiUrl = '/api';
+  private trpc = inject(TrpcService);
   private currentUserSubject = new BehaviorSubject<any>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
-  constructor(private http: HttpClient) {
+  constructor() {
     const token = localStorage.getItem('access_token');
     if (token) {
         // Optimistically set something, or decode token.
@@ -21,14 +21,17 @@ export class AuthService {
     }
   }
 
-  login(email: string, pass: string): Observable<any> {
-    return this.http.post<any>(`${this.apiUrl}/auth/login`, { email, password: pass })
-      .pipe(tap(res => {
+  login(username: string, password: string): Observable<any> {
+    return from(
+      this.trpc.client.auth.login.mutate({ username, password })
+    ).pipe(
+      tap(res => {
         if (res.access_token) {
             localStorage.setItem('access_token', res.access_token);
             this.currentUserSubject.next({ ...res });
         }
-      }));
+      })
+    );
   }
 
   logout() {
