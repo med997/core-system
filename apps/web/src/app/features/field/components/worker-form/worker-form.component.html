@@ -1,0 +1,171 @@
+<p-dialog
+  [header]="dialogHeader"
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '90vw', maxWidth: '800px' }"
+  [closable]="true"
+  (onHide)="onCancel()"
+>
+  <p-toast></p-toast>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <div class="grid grid-cols-2 gap-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.WORKER_CODE' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="workerCode"
+          [style]="{ width: '100%' }"
+          [name]="'workerCode'"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.NAME' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="name"
+          [style]="{ width: '100%' }"
+          [name]="'name'"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.BRANCH' | translate }}
+        </label>
+        <p-select
+          formControlName="branchId"
+          [options]="branches"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="'FIELD.WORKERS.FORM.SELECT_BRANCH' | translate"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.USER' | translate }}
+        </label>
+        <p-select
+          formControlName="userId"
+          [options]="users"
+          optionLabel="name"
+          optionValue="id"
+          [placeholder]="'FIELD.WORKERS.FORM.SELECT_USER' | translate"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.EMPLOYEE' | translate }}
+        </label>
+        <p-select
+          formControlName="employeeId"
+          [options]="employees"
+          optionLabel="fullNameAr"
+          optionValue="id"
+          [placeholder]="'FIELD.WORKERS.FORM.SELECT_EMPLOYEE' | translate"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.PHONE' | translate }}
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="phone"
+          [style]="{ width: '100%' }"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.EMAIL' | translate }}
+        </label>
+        <input
+          type="email"
+          pInputText
+          formControlName="email"
+          [style]="{ width: '100%' }"
+        />
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.SPECIALIZATIONS' | translate }}
+        </label>
+        <p-multiselect
+          formControlName="specializations"
+          [options]="specializations"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.WORKERS.FORM.SELECT_SPECIALIZATIONS' | translate"
+          [style]="{ width: '100%' }"
+          [maxSelectedLabels]="3"
+        ></p-multiselect>
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.WORKERS.FORM.SKILLS' | translate }}
+        </label>
+        <p-multiselect
+          formControlName="skills"
+          [options]="skills"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.WORKERS.FORM.SELECT_SKILLS' | translate"
+          [style]="{ width: '100%' }"
+          [maxSelectedLabels]="3"
+        ></p-multiselect>
+      </div>
+
+      <div class="field">
+        <div class="flex items-center gap-2">
+          <p-checkbox formControlName="isActive" [binary]="true" inputId="isActive"></p-checkbox>
+          <label for="isActive" class="text-sm font-medium text-surface-700">
+            {{ 'FIELD.WORKERS.FORM.IS_ACTIVE' | translate }}
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="flex items-center gap-2">
+          <p-checkbox formControlName="isAvailable" [binary]="true" inputId="isAvailable"></p-checkbox>
+          <label for="isAvailable" class="text-sm font-medium text-surface-700">
+            {{ 'FIELD.WORKERS.FORM.IS_AVAILABLE' | translate }}
+          </label>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      [label]="'COMMON.CANCEL' | translate"
+      icon="pi pi-times"
+      (onClick)="onCancel()"
+      [text]="true"
+    ></p-button>
+    <p-button
+      [label]="'COMMON.SAVE' | translate"
+      icon="pi pi-check"
+      (onClick)="onSubmit()"
+      [loading]="loading"
+      styleClass="p-button-primary"
+    ></p-button>
+  </ng-template>
+</p-dialog>
+

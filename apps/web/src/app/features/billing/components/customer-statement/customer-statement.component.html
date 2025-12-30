@@ -1,0 +1,143 @@
+<div class="p-6 bg-gray-50 min-h-screen">
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <button
+        class="text-gray-600 hover:text-gray-900 mb-2 flex items-center gap-2"
+        (click)="router.navigate(['/billing/customers', customerId])">
+        <i class="pi pi-arrow-left"></i>
+        <span>{{ 'COMMON.BACK' | translate }}</span>
+      </button>
+      <h1 class="text-2xl font-bold text-gray-900">
+        {{ 'BILLING.CUSTOMER_STATEMENT' | translate }}
+      </h1>
+      <p class="text-sm text-gray-500" *ngIf="customer">
+        {{ customer.name }} - {{ customer.customerNumber }}
+      </p>
+    </div>
+    <div class="flex gap-2">
+      <p-button
+        [label]="'BILLING.SEND_TO_CUSTOMER' | translate"
+        icon="pi pi-send"
+        (onClick)="onSendToCustomer()"
+        [outlined]="true">
+      </p-button>
+      <p-button
+        [label]="'BILLING.EXPORT_PDF' | translate"
+        icon="pi pi-file-pdf"
+        (onClick)="onExportPDF()">
+      </p-button>
+    </div>
+  </div>
+
+  <!-- Date Range Filter -->
+  <div class="bg-white p-4 rounded-lg shadow mb-6">
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+          {{ 'BILLING.FROM_DATE' | translate }}
+        </label>
+        <input
+          type="date"
+          [(ngModel)]="fromDate"
+          [style]="{ width: '100%' }"
+          class="w-full p-2 border rounded">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+          {{ 'BILLING.TO_DATE' | translate }}
+        </label>
+        <input
+          type="date"
+          [(ngModel)]="toDate"
+          [style]="{ width: '100%' }"
+          class="w-full p-2 border rounded">
+      </div>
+    </div>
+    <div class="mt-4">
+      <p-button
+        [label]="'BILLING.LOAD_STATEMENT' | translate"
+        icon="pi pi-search"
+        (onClick)="loadStatement()"
+        [loading]="loading">
+      </p-button>
+    </div>
+  </div>
+
+  <!-- Statement Summary -->
+  <div class="bg-white p-6 rounded-lg shadow mb-6" *ngIf="customer">
+    <h3 class="text-lg font-semibold text-gray-900 mb-4">
+      {{ 'BILLING.STATEMENT_SUMMARY' | translate }}
+    </h3>
+    <div class="grid grid-cols-4 gap-4">
+      <div>
+        <div class="text-sm text-gray-500">{{ 'BILLING.OPENING_BALANCE' | translate }}</div>
+        <div class="text-xl font-bold">{{ getOpeningBalance() | number:'1.2-2' }} YER</div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500">{{ 'BILLING.TOTAL_INVOICES' | translate }}</div>
+        <div class="text-xl font-bold text-red-600">
+          {{ invoices.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0) | number:'1.2-2' }} YER
+        </div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500">{{ 'BILLING.TOTAL_PAYMENTS' | translate }}</div>
+        <div class="text-xl font-bold text-green-600">
+          {{ payments.reduce((sum, pay) => sum + Number(pay.amount || 0), 0) | number:'1.2-2' }} YER
+        </div>
+      </div>
+      <div>
+        <div class="text-sm text-gray-500">{{ 'BILLING.CLOSING_BALANCE' | translate }}</div>
+        <div class="text-xl font-bold" [class.text-red-600]="getClosingBalance() > 0">
+          {{ getClosingBalance() | number:'1.2-2' }} YER
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Statement Table -->
+  <div class="bg-white rounded-lg shadow">
+    <div class="p-6">
+      <h3 class="text-lg font-semibold text-gray-900 mb-4">
+        {{ 'BILLING.TRANSACTION_DETAILS' | translate }}
+      </h3>
+      <p-table [value]="getTransactions()" [loading]="loading" [paginator]="true" [rows]="50">
+        <ng-template pTemplate="header">
+          <tr>
+            <th>{{ 'BILLING.DATE' | translate }}</th>
+            <th>{{ 'BILLING.TYPE' | translate }}</th>
+            <th>{{ 'BILLING.REFERENCE' | translate }}</th>
+            <th>{{ 'BILLING.DESCRIPTION' | translate }}</th>
+            <th class="text-right">{{ 'BILLING.DEBIT' | translate }}</th>
+            <th class="text-right">{{ 'BILLING.CREDIT' | translate }}</th>
+            <th class="text-right">{{ 'BILLING.BALANCE' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-txn>
+          <tr>
+            <td>{{ txn.date | date:'short' }}</td>
+            <td>
+              <span class="px-2 py-1 rounded text-xs"
+                [ngClass]="{
+                  'bg-red-100 text-red-800': txn.type === 'invoice',
+                  'bg-green-100 text-green-800': txn.type === 'payment'
+                }">
+                {{ txn.type }}
+              </span>
+            </td>
+            <td>{{ txn.reference }}</td>
+            <td>{{ txn.description }}</td>
+            <td class="text-right font-mono">{{ txn.debit | number:'1.2-2' }}</td>
+            <td class="text-right font-mono">{{ txn.credit | number:'1.2-2' }}</td>
+            <td class="text-right font-mono font-semibold" [class.text-red-600]="txn.balance > 0">
+              {{ txn.balance | number:'1.2-2' }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </div>
+
+  <p-toast></p-toast>
+</div>
+

@@ -1,0 +1,185 @@
+<div class="worker-list-container space-y-6 animate-fade-in">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Header -->
+  <div class="flex items-center justify-between">
+    <div>
+      <div class="flex items-center gap-3 mb-1">
+        <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
+          <i class="pi pi-user text-xl"></i>
+        </div>
+        <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'FIELD.WORKERS.TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
+      <p class="text-surface-500 text-lg ms-14">{{ 'FIELD.WORKERS.SUBTITLE' | translate }}</p>
+    </div>
+    <p-button
+      [label]="'FIELD.WORKERS.ADD_NEW' | translate"
+      icon="pi pi-plus"
+      (onClick)="onAdd()"
+      styleClass="p-button-primary"
+    ></p-button>
+  </div>
+
+  <!-- Filters Card -->
+  <p-card class="glass-card">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          <i class="pi pi-search"></i>{{'COMMON.SEARCH' | translate}}
+          </label>
+          <input
+            type="text"
+            pInputText
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearch()"
+            [placeholder]="'FIELD.WORKERS.SEARCH_PLACEHOLDER' | translate"
+            class="w-full"
+          />
+        
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          <i class="pi pi-info-circle mr-2"></i>{{ 'FIELD.WORKERS.STATUS' | translate }}
+        </label>
+        <p-select
+          [options]="statusOptions"
+          appendTo="body"
+          [(ngModel)]="isActiveFilter"
+          (onChange)="onFilterChange()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.WORKERS.SELECT_STATUS' | translate"
+          class="w-full"
+        ></p-select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          <i class="pi pi-check-circle mr-2"></i>{{ 'FIELD.WORKERS.AVAILABILITY' | translate }}
+        </label>
+        <p-select
+          [options]="availabilityOptions"
+          appendTo="body"
+          [(ngModel)]="isAvailableFilter"
+          (onChange)="onFilterChange()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.WORKERS.SELECT_AVAILABILITY' | translate"
+          class="w-full"
+        ></p-select>
+      </div>
+    </div>
+  </p-card>
+
+  <!-- Workers Table Card -->
+  <p-card class="glass-card">
+    <p-table
+      [value]="workers"
+      [loading]="loading"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [globalFilterFields]="['workerCode', 'name', 'phone', 'email']"
+      styleClass="p-datatable-striped"
+      [tableStyle]="{ 'min-width': '50rem' }"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>{{ 'FIELD.WORKERS.CODE' | translate }}</th>
+          <th>{{ 'FIELD.WORKERS.NAME' | translate }}</th>
+          <th>{{ 'FIELD.WORKERS.PHONE' | translate }}</th>
+          <th>{{ 'FIELD.WORKERS.EMAIL' | translate }}</th>
+          <th>{{ 'FIELD.WORKERS.RATING' | translate }}</th>
+          <th>{{ 'FIELD.WORKERS.STATUS' | translate }}</th>
+          <th>{{ 'FIELD.WORKERS.AVAILABILITY' | translate }}</th>
+          <th>{{ 'COMMON.ACTIONS' | translate }}</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-worker>
+        <tr>
+          <td>
+            <span class="font-semibold">{{ worker.workerCode }}</span>
+          </td>
+          <td>{{ worker.name }}</td>
+          <td>{{ worker.phone || '-' }}</td>
+          <td>{{ worker.email || '-' }}</td>
+          <td>
+            <div class="flex items-center gap-1">
+              <i class="pi pi-star-fill text-yellow-500"></i>
+              <span>{{ worker.rating || 0 }}</span>
+            </div>
+          </td>
+          <td>
+            <p-tag
+              [value]="(worker.isActive ? 'FIELD.WORKERS.ACTIVE' : 'FIELD.WORKERS.INACTIVE') | translate"
+              [severity]="getStatusSeverity(worker.isActive)"
+            ></p-tag>
+          </td>
+          <td>
+            <p-tag
+              [value]="(worker.isAvailable ? 'FIELD.WORKERS.AVAILABLE' : 'FIELD.WORKERS.NOT_AVAILABLE') | translate"
+              [severity]="getAvailabilitySeverity(worker.isAvailable)"
+            ></p-tag>
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <p-button
+                icon="pi pi-eye"
+                [text]="true"
+                [rounded]="true"
+                severity="info"
+                (onClick)="onView(worker)"
+                [pTooltip]="'FIELD.WORKERS.VIEW_DETAILS' | translate"
+              ></p-button>
+              <p-button
+                icon="pi pi-pencil"
+                [text]="true"
+                [rounded]="true"
+                severity="warn"
+                (onClick)="onEdit(worker)"
+                [pTooltip]="'FIELD.WORKERS.EDIT' | translate"
+              ></p-button>
+              <p-button
+                icon="pi pi-trash"
+                [text]="true"
+                [rounded]="true"
+                severity="danger"
+                (onClick)="onDelete(worker)"
+                [pTooltip]="'FIELD.WORKERS.DELETE' | translate"
+              ></p-button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="8" class="text-center py-8">
+            <div class="text-surface-500">
+              <i class="pi pi-inbox text-4xl mb-4 block"></i>
+              <p>{{ 'FIELD.WORKERS.NO_DATA' | translate }}</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+
+  <!-- Add/Edit Dialog -->
+  <app-worker-form
+    *ngIf="showAddDialog || showEditDialog"
+    [worker]="selectedWorker"
+    [visible]="showAddDialog || showEditDialog"
+    (saved)="onFormSaved()"
+    (canceled)="onFormCanceled()"
+  ></app-worker-form>
+
+  <!-- Detail Dialog -->
+  <app-worker-detail
+    *ngIf="showDetailDialog"
+    [worker]="selectedWorker"
+    [visible]="showDetailDialog"
+    (closed)="showDetailDialog = false"
+  ></app-worker-detail>
+</div>
+

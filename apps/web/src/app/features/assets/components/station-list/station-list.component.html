@@ -2,21 +2,32 @@
   <!-- Header -->
   <div class="flex justify-between items-center mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.MANAGEMENT_TITLE' | translate }}</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.MANAGEMENT_TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-surface-500">{{ 'ASSETS.MANAGEMENT_DESC' | translate }}</p>
-    </div>
-    <div class="flex gap-2">
-      <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
-        <span>+ {{ 'ASSETS.ADD_STATION' | translate }}</span>
-      </button>
-      <button class="bg-surface-0 border border-surface-200 text-surface-700 px-4 py-2 rounded shadow hover:bg-surface-50">
-        {{ 'ASSETS.FILTER' | translate }}
-      </button>
     </div>
   </div>
 
+  <!-- Tabs -->
+  <div class="border-b border-surface-200 mb-6">
+    <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+      <a class="cursor-pointer whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
+         [ngClass]="activeTab === 'all' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-surface-500 hover:text-gray-700 hover:border-gray-300'"
+         (click)="setTab('all')">
+        {{ 'ASSETS.STATIONS.ALL_STATIONS' | translate }}
+      </a>
+      <a class="cursor-pointer whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm"
+         [ngClass]="activeTab === 'solar' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-surface-500 hover:text-gray-700 hover:border-gray-300'"
+         (click)="setTab('solar')">
+        {{ 'ASSETS.STATIONS.SOLAR_STATIONS' | translate }}
+      </a>
+    </nav>
+  </div>
+
   <!-- Dashboard Widgets -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" *ngIf="activeTab === 'all'">
     <div class="bg-surface-0 p-6 rounded-lg shadow-sm border border-surface-100">
       <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ORGANIZATION.STATIONS.TOTAL_STATIONS' | translate }}</div>
       <div class="text-3xl font-bold text-surface-900 mt-2">{{ stats.total }}</div>
@@ -31,45 +42,105 @@
     </div>
   </div>
 
+  <!-- Solar Stats Widgets -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8" *ngIf="activeTab === 'solar'">
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border-l-4 border-yellow-500">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.SOLAR.TOTAL_CAPACITY' | translate }}</div>
+      <div class="text-3xl font-bold text-surface-900 mt-2">{{ stats.solarCapacity | number:'1.0-0' }} <span class="text-sm text-surface-500">kW</span></div>
+    </div>
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border-l-4 border-green-500">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.SOLAR.DAILY_PRODUCTION' | translate }}</div>
+      <div class="text-3xl font-bold text-surface-900 mt-2">{{ stats.dailyProduction | number:'1.0-0' }} <span class="text-sm text-surface-500">MWh</span></div>
+    </div>
+    <div class="bg-surface-0 p-6 rounded-lg shadow-sm border-l-4 border-blue-500">
+      <div class="text-surface-500 text-sm font-medium uppercase">{{ 'ASSETS.SOLAR.CO2_SAVED' | translate }}</div>
+      <div class="text-3xl font-bold text-surface-900 mt-2">{{ stats.co2Saved | number:'1.0-0' }} <span class="text-sm text-surface-500">Tons</span></div>
+    </div>
+  </div>
+
   <!-- Data Table -->
   <div class="bg-surface-0 rounded-lg shadow overflow-hidden">
-    <table class="min-w-full divide-y divide-surface-200">
-      <thead class="bg-surface-50">
-        <tr>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.NAME' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.TYPE' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ORGANIZATION.STATIONS.TABLE.LOCATION' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.STATUS' | translate }}</th>
-          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.ACTIONS' | translate }}</th>
+    <p-table 
+      [value]="getDisplayStations()" 
+      [tableStyle]="{ 'min-width': '50rem' }" 
+      styleClass="p-datatable-sm"
+      [loading]="loading">
+      
+      <ng-template pTemplate="header">
+        <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
+          <th class="p-4 font-semibold">{{ 'BILLING.NAME' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'BILLING.TYPE' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'ORGANIZATION.STATIONS.TABLE.LOCATION' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'BILLING.STATUS' | translate }}</th>
+          <th class="p-4 font-semibold text-end">{{ 'BILLING.ACTIONS' | translate }}</th>
         </tr>
-      </thead>
-      <tbody class="bg-surface-0 divide-y divide-surface-200">
-        <tr *ngFor="let station of stations">
-          <td class="px-6 py-4 whitespace-nowrap">
+      </ng-template>
+
+      <ng-template pTemplate="body" let-station>
+        <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0">
+          <td class="p-4">
             <div class="text-sm font-medium text-surface-900">{{ station.name }}</div>
             <div class="text-xs text-surface-500">ID: {{ station.id }}</div>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap">
+          <td class="p-4">
             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
-              [ngClass]="{'bg-blue-100 text-blue-800': station.type === 'Generation', 'bg-yellow-100 text-yellow-800': station.type === 'Solar'}">
-              {{ station.type }}
+              [ngClass]="{
+                'bg-blue-100 text-blue-800': station.type === 'generation_distribution', 
+                'bg-yellow-100 text-yellow-800': station.type === 'solar' || station.hasSolar, 
+                'bg-gray-100 text-gray-800': station.type === 'distribution_only',
+                'bg-green-100 text-green-800': station.type === 'generation_only'
+              }">
+              {{ station.type || '-' }}
+            </span>
+            <span *ngIf="station.hasSolar" class="ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+              <i class="pi pi-sun mr-1"></i> {{ 'ASSETS.SOLAR.LABEL' | translate }}
             </span>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
-            {{ station.location }}
+          <td class="p-4 text-sm text-surface-500">
+            {{ station.location || '-' }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap">
+          <td class="p-4">
             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
-              [ngClass]="{'bg-green-100 text-green-800': station.status === 'Active', 'bg-red-100 text-red-800': station.status !== 'Active'}">
-              {{ station.status }}
+              [ngClass]="{'bg-green-100 text-green-800': station.isActive, 'bg-red-100 text-red-800': !station.isActive}">
+              {{ station.isActive ? 'Active' : 'Inactive' }}
             </span>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-end text-sm font-medium">
-            <button class="text-indigo-600 hover:text-indigo-900 dark:hover:text-indigo-400 me-3">Edit</button>
-            <button class="text-surface-400 hover:text-surface-600">Details</button>
+          <td class="p-4 text-end">
+            <p-button 
+              [label]="'ASSETS.STATIONS.INSERT_ASSET' | translate" 
+              icon="pi pi-plus" 
+              (onClick)="insertNewAsset(station)" 
+              [text]="true"
+              styleClass="p-button-sm me-2"
+              severity="success">
+            </p-button>
+            <p-button 
+              [label]="'ASSETS.STATIONS.VIEW_ASSETS' | translate" 
+              icon="pi pi-eye" 
+              (onClick)="viewAssets(station)" 
+              [text]="true"
+              styleClass="p-button-sm">
+            </p-button>
           </td>
         </tr>
-      </tbody>
-    </table>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="5" class="py-12 text-center text-surface-500">
+            <div class="flex flex-col items-center">
+              <div class="w-16 h-16 bg-surface-100 rounded-full flex items-center justify-center mb-4 text-surface-300">
+                <i class="pi pi-inbox text-3xl"></i>
+              </div>
+              <p class="font-medium text-lg text-surface-600">
+                {{ activeTab === 'solar' ? ('ASSETS.STATIONS.NO_SOLAR_STATIONS' | translate) : ('ASSETS.STATIONS.NO_STATIONS' | translate) }}
+              </p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
   </div>
+
+  <p-toast></p-toast>
 </div>

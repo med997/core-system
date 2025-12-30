@@ -1,0 +1,693 @@
+<div class="employee-list-container">
+  <div class="header">
+    <div class="flex items-center gap-3">
+      <h2>{{ 'HR.EMPLOYEES.TITLE' | translate }}</h2>
+      <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+    </div>
+    <button pButton 
+            type="button" 
+            icon="pi pi-plus" 
+            [label]="'HR.EMPLOYEES.ADD' | translate"
+            (click)="onAdd()">
+    </button>
+  </div>
+
+  <div class="filters">
+    <p-select 
+      [options]="departments" 
+      optionLabel="name" 
+      optionValue="id"
+      [placeholder]="'HR.EMPLOYEES.FILTER_DEPARTMENT' | translate"
+      [(ngModel)]="selectedDepartmentId"
+      (onChange)="onFilterChange()">
+    </p-select>
+
+    <p-select 
+      [options]="[
+        { label: 'HR.EMPLOYEES.STATUS_ACTIVE' | translate, value: 'active' },
+        { label: 'HR.EMPLOYEES.STATUS_INACTIVE' | translate, value: 'inactive' },
+        { label: 'HR.EMPLOYEES.STATUS_TERMINATED' | translate, value: 'terminated' }
+      ]" 
+      optionLabel="label" 
+      optionValue="value"
+      [placeholder]="'HR.EMPLOYEES.FILTER_STATUS' | translate"
+      [(ngModel)]="selectedStatus"
+      (onChange)="onFilterChange()">
+    </p-select>
+
+    <input pInputText 
+           [placeholder]="'HR.EMPLOYEES.SEARCH' | translate"
+           [(ngModel)]="searchTerm">
+  </div>
+
+  <p-table [value]="employees" 
+           [loading]="loading"
+           [paginator]="true" 
+           [rows]="10"
+           [globalFilterFields]="['employeeNumber', 'firstName', 'lastName']">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>{{ 'HR.EMPLOYEES.EMPLOYEE_NUMBER' | translate }}</th>
+        <th>{{ 'HR.EMPLOYEES.NAME' | translate }}</th>
+        <th>{{ 'HR.EMPLOYEES.DEPARTMENT' | translate }}</th>
+        <th>{{ 'HR.EMPLOYEES.POSITION' | translate }}</th>
+        <th>{{ 'HR.EMPLOYEES.STATUS' | translate }}</th>
+        <th>{{ 'COMMON.ACTIONS' | translate }}</th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-employee>
+      <tr>
+        <td>{{ employee.employeeNumber }}</td>
+        <td>{{ getEmployeeFullName(employee) }}</td>
+        <td>{{ getDepartmentName(employee) }}</td>
+        <td>{{ getPositionName(employee) }}</td>
+        <td>
+          <span [class]="'status-badge status-' + employee.status">
+            {{ 'HR.EMPLOYEES.STATUS_' + employee.status.toUpperCase() | translate }}
+          </span>
+        </td>
+        <td>
+          <p-button 
+                  [icon]="'pi pi-eye'" 
+                  [pTooltip]="'COMMON.VIEW' | translate"
+                  [text]="true"
+                  (onClick)="onView(employee)">
+          </p-button>
+          <p-button 
+                  [icon]="'pi pi-pencil'" 
+                  [pTooltip]="'COMMON.EDIT' | translate"
+                  [text]="true"
+                  (onClick)="onEdit(employee)">
+          </p-button>
+          <p-button 
+                  [icon]="'pi pi-trash'" 
+                  [pTooltip]="'COMMON.DELETE' | translate"
+                  [text]="true"
+                  [severity]="'danger'"
+                  (onClick)="onDelete(employee)">
+          </p-button>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td [attr.colspan]="6" class="py-12 text-center text-slate-500">
+          <div class="flex flex-col items-center">
+            <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
+              <i class="pi pi-users text-3xl"></i>
+            </div>
+            <p class="font-medium text-lg text-slate-600">{{ 'HR.EMPLOYEES.NO_DATA' | translate }}</p>
+            <p class="text-sm mt-1">{{ 'HR.EMPLOYEES.NO_DATA_DESC' | translate }}</p>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <p-dialog 
+    [(visible)]="dialogVisible" 
+    [header]="(currentEmployee.id ? 'HR.EMPLOYEES.EDIT' : 'HR.EMPLOYEES.ADD') | translate"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '800px' }">
+    <form (ngSubmit)="onSave()">
+      <div class="space-y-6">
+        <!-- Basic Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.PERSONAL_INFO' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.FIRST_NAME' | translate }} *
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.firstName" 
+                [name]="'firstName'"
+                class="w-full" 
+                required
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.MIDDLE_NAME' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.middleName" 
+                [name]="'middleName'"
+                class="w-full"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.LAST_NAME' | translate }} *
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.lastName" 
+                [name]="'lastName'"
+                class="w-full" 
+                required
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.EMPLOYEE_NUMBER' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.employeeNumber" 
+                [name]="'employeeNumber'"
+                class="w-full"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.FULL_NAME_AR' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.fullNameAr" 
+                [name]="'fullNameAr'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.FULL_NAME_EN' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.fullNameEn" 
+                [name]="'fullNameEn'"
+                class="w-full"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Identity Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.IDENTITY_INFO' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.ID_TYPE' | translate }}
+              </label>
+              <p-select 
+                [options]="[
+                  { label: 'HR.EMPLOYEES.ID_TYPE_NATIONAL' | translate, value: 'national_id' },
+                  { label: 'HR.EMPLOYEES.ID_TYPE_PASSPORT' | translate, value: 'passport' },
+                  { label: 'HR.EMPLOYEES.ID_TYPE_RESIDENCE' | translate, value: 'residence' }
+                ]" 
+                optionLabel="label" 
+                optionValue="value"
+                [(ngModel)]="currentEmployee.idType"
+                [name]="'idType'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.ID_NUMBER' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.idNumber" 
+                [name]="'idNumber'"
+                class="w-full"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.ID_EXPIRY_DATE' | translate }}
+              </label>
+              <input 
+                type="date" 
+                pInputText 
+                [(ngModel)]="currentEmployee.idExpiryDate" 
+                [name]="'idExpiryDate'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.NATIONALITY' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.nationality" 
+                [name]="'nationality'"
+                class="w-full"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Personal Details Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.PERSONAL_DETAILS' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.GENDER' | translate }}
+              </label>
+              <p-select 
+                [options]="[
+                  { label: 'HR.EMPLOYEES.GENDER_MALE' | translate, value: 'male' },
+                  { label: 'HR.EMPLOYEES.GENDER_FEMALE' | translate, value: 'female' }
+                ]" 
+                optionLabel="label" 
+                optionValue="value"
+                [(ngModel)]="currentEmployee.gender"
+                [name]="'gender'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.DATE_OF_BIRTH' | translate }}
+              </label>
+              <input 
+                type="date" 
+                pInputText 
+                [(ngModel)]="currentEmployee.dateOfBirth" 
+                [name]="'dateOfBirth'"
+                class="w-full"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.PLACE_OF_BIRTH' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.placeOfBirth" 
+                [name]="'placeOfBirth'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.MARITAL_STATUS' | translate }}
+              </label>
+              <p-select 
+                [options]="[
+                  { label: 'HR.EMPLOYEES.MARITAL_SINGLE' | translate, value: 'single' },
+                  { label: 'HR.EMPLOYEES.MARITAL_MARRIED' | translate, value: 'married' },
+                  { label: 'HR.EMPLOYEES.MARITAL_DIVORCED' | translate, value: 'divorced' },
+                  { label: 'HR.EMPLOYEES.MARITAL_WIDOWED' | translate, value: 'widowed' }
+                ]" 
+                optionLabel="label" 
+                optionValue="value"
+                [(ngModel)]="currentEmployee.maritalStatus"
+                [name]="'maritalStatus'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Contact Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.CONTACT_INFO' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.PHONE' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.phone" 
+                [name]="'phone'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.MOBILE' | translate }} *
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.mobile" 
+                [name]="'mobile'"
+                class="w-full" 
+                required
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.EMAIL' | translate }}
+              </label>
+              <input 
+                type="email" 
+                pInputText 
+                [(ngModel)]="currentEmployee.email" 
+                [name]="'email'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.PERSONAL_EMAIL' | translate }}
+              </label>
+              <input 
+                type="email" 
+                pInputText 
+                [(ngModel)]="currentEmployee.personalEmail" 
+                [name]="'personalEmail'"
+                class="w-full"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Address Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.ADDRESS_INFO' | translate }}
+          </h3>
+          <div class="mt-4">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'HR.EMPLOYEES.ADDRESS' | translate }}
+            </label>
+            <textarea 
+              pInputText 
+              [(ngModel)]="currentEmployee.address" 
+              [name]="'address'"
+              rows="3"
+              class="w-full">
+            </textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.CITY' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.city" 
+                [name]="'city'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.DISTRICT' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.district" 
+                [name]="'district'"
+                class="w-full"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Emergency Contact Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.EMERGENCY_CONTACT' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.EMERGENCY_CONTACT_NAME' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.emergencyContactName" 
+                [name]="'emergencyContactName'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.EMERGENCY_CONTACT_PHONE' | translate }}
+              </label>
+              <input 
+                type="text" 
+                pInputText 
+                [(ngModel)]="currentEmployee.emergencyContactPhone" 
+                [name]="'emergencyContactPhone'"
+                class="w-full"
+              />
+            </div>
+          </div>
+          <div class="mt-4">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'HR.EMPLOYEES.EMERGENCY_CONTACT_RELATION' | translate }}
+            </label>
+            <input 
+              type="text" 
+              pInputText 
+              [(ngModel)]="currentEmployee.emergencyContactRelation" 
+              [name]="'emergencyContactRelation'"
+              class="w-full"
+            />
+          </div>
+        </div>
+
+        <!-- Employment Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.EMPLOYMENT_INFO' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.BRANCH' | translate }}
+              </label>
+              <p-select 
+                [options]="branches" 
+                optionLabel="nameAr" 
+                optionValue="id" 
+                [(ngModel)]="currentEmployee.branchId"
+                [name]="'branchId'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.STATION' | translate }}
+              </label>
+              <p-select 
+                [options]="stations" 
+                optionLabel="name" 
+                optionValue="id" 
+                [(ngModel)]="currentEmployee.stationId"
+                [name]="'stationId'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+          </div>
+          <div class="mt-4">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'HR.EMPLOYEES.STATUS' | translate }}
+            </label>
+            <p-select 
+              [options]="[
+                { label: 'HR.EMPLOYEES.STATUS_ACTIVE' | translate, value: 'active' },
+                { label: 'HR.EMPLOYEES.STATUS_INACTIVE' | translate, value: 'inactive' },
+                { label: 'HR.EMPLOYEES.STATUS_TERMINATED' | translate, value: 'terminated' },
+                { label: 'HR.EMPLOYEES.STATUS_SUSPENDED' | translate, value: 'suspended' }
+              ]" 
+              optionLabel="label" 
+              optionValue="value"
+              [(ngModel)]="currentEmployee.status"
+              [name]="'status'"
+              appendTo="body"
+              class="w-full">
+            </p-select>
+          </div>
+        </div>
+
+        <!-- Employment Details Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'HR.EMPLOYEES.EMPLOYMENT_DETAILS' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.HIRE_DATE' | translate }} *
+              </label>
+              <input 
+                type="date" 
+                pInputText 
+                [(ngModel)]="currentEmployee.employmentDetail.hireDate" 
+                [name]="'hireDate'"
+                class="w-full" 
+                required
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.DEPARTMENT' | translate }}
+              </label>
+              <p-select 
+                [options]="departments" 
+                optionLabel="name" 
+                optionValue="id" 
+                [(ngModel)]="currentEmployee.employmentDetail.departmentId"
+                [name]="'departmentId'"
+                (onChange)="onDepartmentChange()"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.POSITION' | translate }} *
+              </label>
+              <p-select 
+                [options]="filteredPositions" 
+                optionLabel="title" 
+                optionValue="id" 
+                [(ngModel)]="currentEmployee.employmentDetail.positionId"
+                [name]="'positionId'"
+                (onChange)="onPositionChange()"
+                appendTo="body"
+                class="w-full"
+                required>
+              </p-select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.MANAGER' | translate }}
+              </label>
+              <p-select 
+                [options]="employees" 
+                optionLabel="firstName" 
+                optionValue="id" 
+                [(ngModel)]="currentEmployee.employmentDetail.managerId"
+                [name]="'managerId'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+                <ng-template let-employee pTemplate="item">
+                  {{ employee.firstName }} {{ employee.lastName }}
+                </ng-template>
+                <ng-template let-employee pTemplate="selectedItem">
+                  {{ employee.firstName }} {{ employee.lastName }}
+                </ng-template>
+              </p-select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.CONTRACT_TYPE' | translate }}
+              </label>
+              <p-select 
+                [options]="[
+                  { label: 'HR.EMPLOYEES.CONTRACT_PERMANENT' | translate, value: 'permanent' },
+                  { label: 'HR.EMPLOYEES.CONTRACT_CONTRACT' | translate, value: 'contract' },
+                  { label: 'HR.EMPLOYEES.CONTRACT_TEMPORARY' | translate, value: 'temporary' },
+                  { label: 'HR.EMPLOYEES.CONTRACT_PART_TIME' | translate, value: 'part_time' }
+                ]" 
+                optionLabel="label" 
+                optionValue="value"
+                [(ngModel)]="currentEmployee.employmentDetail.contractType"
+                [name]="'contractType'"
+                appendTo="body"
+                [showClear]="true"
+                class="w-full">
+              </p-select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.CONTRACT_START_DATE' | translate }}
+              </label>
+              <input 
+                type="date" 
+                pInputText 
+                [(ngModel)]="currentEmployee.employmentDetail.contractStartDate" 
+                [name]="'contractStartDate'"
+                class="w-full"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'HR.EMPLOYEES.CONTRACT_END_DATE' | translate }}
+              </label>
+              <input 
+                type="date" 
+                pInputText 
+                [(ngModel)]="currentEmployee.employmentDetail.contractEndDate" 
+                [name]="'contractEndDate'"
+                class="w-full"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+    <ng-template pTemplate="footer">
+      <p-button 
+        [label]="'COMMON.CANCEL' | translate" 
+        icon="pi pi-times" 
+        (onClick)="dialogVisible = false" 
+        [text]="true">
+      </p-button>
+      <p-button 
+        [label]="'COMMON.SAVE' | translate" 
+        icon="pi pi-check" 
+        (onClick)="onSave()" 
+        styleClass="p-button-primary">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+</div>
+

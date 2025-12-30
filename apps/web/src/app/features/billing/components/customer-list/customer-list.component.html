@@ -2,11 +2,14 @@
   <!-- Header -->
   <div class="flex justify-between items-center mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-gray-900">{{ 'BILLING.CUSTOMER_MANAGEMENT' | translate }}</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-gray-900">{{ 'BILLING.CUSTOMER_MANAGEMENT' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-gray-500">{{ 'BILLING.MANAGE_CUSTOMERS' | translate }}</p>
     </div>
     <div class="flex gap-2">
-      <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
+      <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center gap-2" (click)="openNewCustomer()">
         <span>+ {{ 'BILLING.NEW_CUSTOMER' | translate }}</span>
       </button>
     </div>
@@ -54,7 +57,7 @@
                 class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm">
       </div>
       <div class="flex gap-2">
-         <button class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 text-sm hover:bg-gray-50 flex items-center gap-2 shadow-sm">
+         <button class="px-3 py-2 bg-white border border-gray-300 rounded-lg text-gray-700 text-sm hover:bg-gray-50 flex items-center gap-2 shadow-sm" (click)="openFilter()">
             <i class="pi pi-filter"></i>
             {{ 'BILLING.FILTER' | translate }}
         </button>
@@ -75,40 +78,356 @@
       </thead>
       <tbody class="bg-white divide-y divide-gray-200">
         <tr *ngFor="let customer of customers" class="hover:bg-gray-50 transition-colors">
-          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ customer.number }}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ customer.customerNumber }}</td>
           <td class="px-6 py-4 whitespace-nowrap">
             <div class="text-sm font-medium text-gray-900">{{ customer.name }}</div>
+            <div class="text-xs text-gray-500" *ngIf="customer.nameEn">{{ customer.nameEn }}</div>
           </td>
           <td class="px-6 py-4 whitespace-nowrap">
             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
               [ngClass]="{
-                'bg-blue-100 text-blue-800': customer.type === 'Residential',
-                'bg-purple-100 text-purple-800': customer.type === 'Commercial',
-                'bg-gray-100 text-gray-800': customer.type !== 'Residential' && customer.type !== 'Commercial'
+                'bg-blue-100 text-blue-800': customer.customerType === 'residential',
+                'bg-purple-100 text-purple-800': customer.customerType === 'commercial',
+                'bg-orange-100 text-orange-800': customer.customerType === 'industrial',
+                'bg-gray-100 text-gray-800': customer.customerType === 'government' || customer.customerType === 'agricultural'
               }">
-              {{ customer.type }}
+              {{ customer.customerType }}
             </span>
           </td>
           <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">{{ customer.mobile }}</td>
           <td class="px-6 py-4 whitespace-nowrap">
             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
               [ngClass]="{
-                'bg-green-100 text-green-800': customer.status === 'Active',
-                'bg-red-100 text-red-800': customer.status === 'Suspended'
+                'bg-green-100 text-green-800': customer.status === 'active',
+                'bg-red-100 text-red-800': customer.status === 'suspended',
+                'bg-gray-100 text-gray-800': customer.status === 'inactive'
               }">
               {{ customer.status }}
             </span>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium font-mono" [class.text-red-600]="customer.balance > 0">
-            {{ customer.balance | number:'1.2-2' }}
+          <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium font-mono" [class.text-red-600]="getCustomerBalance(customer) > 0">
+            {{ getCustomerBalance(customer) | number:'1.2-2' }}
           </td>
           <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-             <button class="text-indigo-600 hover:text-indigo-900">
+             <button class="text-indigo-600 hover:text-indigo-900" (click)="openCustomerActions(customer)">
                 <i class="pi pi-ellipsis-v"></i>
             </button>
+          </td>
+        </tr>
+        <tr *ngIf="customers.length === 0 && !loading">
+          <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+            {{ 'BILLING.NO_CUSTOMERS' | translate }}
+          </td>
+        </tr>
+        <tr *ngIf="loading">
+          <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+            {{ 'COMMON.LOADING' | translate }}...
           </td>
         </tr>
       </tbody>
     </table>
   </div>
+
+  <!-- Create Customer Dialog -->
+  <p-dialog 
+    [(visible)]="createDialogVisible" 
+    [header]="'BILLING.NEW_CUSTOMER' | translate"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '900px', maxHeight: '90vh' }"
+    [contentStyle]="{ overflow: 'auto' }">
+    <div class="space-y-6">
+      <!-- Basic Information -->
+      <div>
+        <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+          {{ 'BILLING.FORM.BASIC_INFO' | translate }}
+        </h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.NAME' | translate }} *
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.name"
+              [placeholder]="'BILLING.FORM.NAME_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'name'">
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.NAME_EN' | translate }}
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.nameEn"
+              [placeholder]="'BILLING.FORM.NAME_EN_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'nameEn'">
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.CUSTOMER_TYPE' | translate }} *
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.customerType"
+              [options]="customerTypes"
+              optionLabel="label"
+              optionValue="value"
+              [style]="{ width: '100%' }"
+              [name]="'customerType'">
+            </p-select>
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.STATUS' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.status"
+              [options]="statuses"
+              optionLabel="label"
+              optionValue="value"
+              [style]="{ width: '100%' }"
+              [name]="'status'">
+            </p-select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Identity Information -->
+      <div>
+        <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+          {{ 'BILLING.FORM.IDENTITY_INFO' | translate }}
+        </h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.ID_TYPE' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.idType"
+              [options]="idTypes"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [style]="{ width: '100%' }"
+              [name]="'idType'">
+            </p-select>
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.ID_NUMBER' | translate }}
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.idNumber"
+              [placeholder]="'BILLING.FORM.ID_NUMBER_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'idNumber'">
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.MOBILE' | translate }} *
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.mobile"
+              [placeholder]="'BILLING.FORM.MOBILE_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'mobile'">
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.EMAIL' | translate }}
+            </label>
+            <input
+              type="email"
+              pInputText
+              [(ngModel)]="currentCustomer.email"
+              [placeholder]="'BILLING.FORM.EMAIL_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'email'">
+          </div>
+        </div>
+      </div>
+
+      <!-- Location Information -->
+      <div>
+        <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+          {{ 'BILLING.FORM.LOCATION_INFO' | translate }}
+        </h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="field col-span-2">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.ADDRESS' | translate }}
+            </label>
+            <textarea
+              pInputTextarea
+              [(ngModel)]="currentCustomer.address"
+              rows="3"
+              [placeholder]="'BILLING.FORM.ADDRESS_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'address'">
+            </textarea>
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.CITY' | translate }}
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.city"
+              [placeholder]="'BILLING.FORM.CITY_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'city'">
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.DISTRICT' | translate }}
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.district"
+              [placeholder]="'BILLING.FORM.DISTRICT_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'district'">
+          </div>
+        </div>
+      </div>
+
+      <!-- Service Information -->
+      <div>
+        <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+          {{ 'BILLING.FORM.SERVICE_INFO' | translate }}
+        </h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.METER' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.meterId"
+              [options]="meterOptions"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [style]="{ width: '100%' }"
+              [name]="'meterId'">
+            </p-select>
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.TARIFF' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.tariffId"
+              [options]="tariffOptions"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [style]="{ width: '100%' }"
+              [name]="'tariffId'">
+            </p-select>
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.CREDIT_LIMIT' | translate }}
+            </label>
+            <p-inputNumber
+              [(ngModel)]="currentCustomer.creditLimit"
+              [showButtons]="true"
+              [min]="0"
+              mode="decimal"
+              [style]="{ width: '100%' }"
+              [name]="'creditLimit'">
+            </p-inputNumber>
+          </div>
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.BRANCH' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.branchId"
+              [options]="branchOptions"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [style]="{ width: '100%' }"
+              [name]="'branchId'">
+            </p-select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subsidy Information -->
+      <div>
+        <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+          {{ 'BILLING.FORM.SUBSIDY_INFO' | translate }}
+        </h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div class="field col-span-2">
+            <div class="flex items-center gap-2">
+              <p-checkbox
+                [(ngModel)]="currentCustomer.isSubsidized"
+                [binary]="true"
+                [name]="'isSubsidized'">
+              </p-checkbox>
+              <label class="text-sm font-medium text-surface-700">
+                {{ 'BILLING.FORM.IS_SUBSIDIZED' | translate }}
+              </label>
+            </div>
+          </div>
+          <div class="field" *ngIf="currentCustomer.isSubsidized">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.SUBSIDY_PROGRAM' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="currentCustomer.subsidyProgramId"
+              [options]="subsidyProgramOptions"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              [style]="{ width: '100%' }"
+              [name]="'subsidyProgramId'">
+            </p-select>
+          </div>
+          <div class="field" *ngIf="currentCustomer.isSubsidized">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.FORM.SUBSIDY_REFERENCE_NUMBER' | translate }}
+            </label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="currentCustomer.subsidyReferenceNumber"
+              [placeholder]="'BILLING.FORM.SUBSIDY_REFERENCE_NUMBER_PLACEHOLDER' | translate"
+              [style]="{ width: '100%' }"
+              [name]="'subsidyReferenceNumber'">
+          </div>
+        </div>
+      </div>
+    </div>
+    <ng-template pTemplate="footer">
+      <p-button
+        [label]="'COMMON.CANCEL' | translate"
+        icon="pi pi-times"
+        (onClick)="createDialogVisible = false"
+        [text]="true"
+        [disabled]="saving">
+      </p-button>
+      <p-button
+        [label]="'COMMON.SAVE' | translate"
+        icon="pi pi-check"
+        (onClick)="saveCustomer()"
+        [loading]="saving"
+        styleClass="p-button-primary">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+
+  <p-toast></p-toast>
 </div>

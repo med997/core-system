@@ -25,7 +25,7 @@ export class FinancialService {
   private trpc = inject(TrpcService);
 
   getEntities(businessId: string): Observable<FinancialEntity[]> {
-    return from(this.trpc.client.financialEntity.findAll.query({ businessId })) as unknown as Observable<FinancialEntity[]>;
+    return from(this.trpc.client.financialEntity.findAll.query({})) as unknown as Observable<FinancialEntity[]>;
   }
 
   getEntity(id: string): Observable<FinancialEntity | null> {

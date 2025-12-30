@@ -1,16 +1,19 @@
 <div class="p-6 bg-surface-50 min-h-screen">
   <div class="flex justify-between items-center mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.INVENTORY.TITLE' | translate }}</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.INVENTORY.TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-surface-500">{{ 'ASSETS.INVENTORY.SUBTITLE' | translate }}</p>
     </div>
     <div class="flex gap-2">
-      <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
-        <span>+ {{ 'ASSETS.INVENTORY.ADD_PART' | translate }}</span>
-      </button>
-      <button class="bg-surface-0 border border-surface-200 text-surface-700 px-4 py-2 rounded shadow hover:bg-surface-50">
-        {{ 'ASSETS.INVENTORY.STOCK_TAKE' | translate }}
-      </button>
+      <p-button 
+        [label]="'ASSETS.INVENTORY.ADD_PART' | translate" 
+        icon="pi pi-plus" 
+        (onClick)="addPart()" 
+        styleClass="p-button-primary">
+      </p-button>
     </div>
   </div>
 
@@ -32,40 +35,204 @@
 
   <!-- Table -->
   <div class="bg-surface-0 rounded-lg shadow overflow-hidden">
-    <table class="min-w-full divide-y divide-surface-200">
-      <thead class="bg-surface-50">
-        <tr>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.INVENTORY.PART_CODE' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.NAME' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ACCOUNTING.COA.TABLE.TYPE' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.INVENTORY.STOCK_LEVEL' | translate }}</th>
-          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.INVENTORY.UNIT_COST' | translate }}</th>
-          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.ACTIONS' | translate }}</th>
+    <p-table 
+      [value]="parts" 
+      [tableStyle]="{ 'min-width': '50rem' }" 
+      styleClass="p-datatable-sm"
+      [loading]="loading">
+      
+      <ng-template pTemplate="header">
+        <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
+          <th class="p-4 font-semibold">{{ 'ASSETS.INVENTORY.PART_CODE' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'BILLING.NAME' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'ASSETS.INVENTORY.STOCK_LEVEL' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'ASSETS.INVENTORY.UNIT_COST' | translate }}</th>
+          <th class="p-4 font-semibold text-end">{{ 'BILLING.ACTIONS' | translate }}</th>
         </tr>
-      </thead>
-      <tbody class="bg-surface-0 divide-y divide-surface-200">
-        <tr *ngFor="let part of parts">
-          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-surface-900">
-            {{ part.code }}
+      </ng-template>
+
+      <ng-template pTemplate="body" let-part>
+        <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0"
+            [ngClass]="{'bg-red-50': toNumber(part.currentStock) <= toNumber(part.minStock)}">
+          <td class="p-4 text-sm font-medium text-surface-900">
+            {{ part.code || '-' }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
+          <td class="p-4 text-sm text-surface-500">
             {{ part.name }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
-            {{ part.category }}
+          <td class="p-4">
+            <div class="text-sm text-surface-900">{{ part.currentStock || 0 }}</div>
+            <div *ngIf="toNumber(part.currentStock) <= toNumber(part.minStock)" 
+                 class="text-xs text-red-600 font-bold">
+              {{ 'ASSETS.INVENTORY.LOW_STOCK' | translate }} ({{ 'ASSETS.INVENTORY.MIN' | translate }}: {{ part.minStock || 0 }})
+            </div>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap">
-            <div class="text-sm text-surface-900">{{ part.stock }}</div>
-            <div *ngIf="part.stock <= part.min" class="text-xs text-red-600 font-bold">{{ 'ASSETS.INVENTORY.LOW_STOCK' | translate }} ({{ 'ASSETS.INVENTORY.MIN' | translate }}: {{ part.min }})</div>
+          <td class="p-4 text-sm text-surface-500">
+            {{ (part.unitCost || 0) | currency }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-end text-sm text-surface-500">
-            {{ part.unitCost | currency }}
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-end text-sm font-medium">
-            <button class="text-indigo-600 hover:text-indigo-900">{{ 'ASSETS.INVENTORY.ADJUST' | translate }}</button>
+          <td class="p-4 text-end">
+            <p-button 
+              [label]="'COMMON.EDIT' | translate" 
+              icon="pi pi-pencil" 
+              (onClick)="editPart(part)" 
+              [text]="true"
+              styleClass="p-button-sm me-2">
+            </p-button>
+            <p-button 
+              [label]="'COMMON.DELETE' | translate" 
+              icon="pi pi-trash" 
+              (onClick)="deletePart(part)" 
+              [text]="true"
+              severity="danger"
+              styleClass="p-button-sm">
+            </p-button>
           </td>
         </tr>
-      </tbody>
-    </table>
+      </ng-template>
+    </p-table>
   </div>
+
+  <p-dialog 
+    [(visible)]="dialogVisible" 
+    [header]="(currentPart.id ? 'COMMON.EDIT' : 'ASSETS.INVENTORY.ADD_PART') | translate"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '800px' }">
+    <form (ngSubmit)="savePart()">
+      <div class="space-y-6">
+        <!-- Basic Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'ASSETS.INVENTORY.BASIC_INFO' | translate }}
+          </h3>
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-surface-700 mb-2">
+                  {{ 'ASSETS.INVENTORY.PART_CODE' | translate }} *
+                </label>
+                <input 
+                  type="text" 
+                  pInputText 
+                  [(ngModel)]="currentPart.code" 
+                  [name]="'code'"
+                  class="w-full" 
+                  required
+                  [placeholder]="'ASSETS.INVENTORY.PART_CODE_PLACEHOLDER' | translate"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-surface-700 mb-2">
+                  {{ 'BILLING.NAME' | translate }} *
+                </label>
+                <input 
+                  type="text" 
+                  pInputText 
+                  [(ngModel)]="currentPart.name" 
+                  [name]="'name'"
+                  class="w-full" 
+                  required
+                  [placeholder]="'ASSETS.INVENTORY.NAME_PLACEHOLDER' | translate"
+                />
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.INVENTORY.DESCRIPTION' | translate }}
+              </label>
+              <textarea
+                pTextarea
+                [(ngModel)]="currentPart.description"
+                [name]="'description'"
+                [rows]="3"
+                class="w-full"
+                [placeholder]="'ASSETS.INVENTORY.DESCRIPTION_PLACEHOLDER' | translate"
+              ></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stock Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'ASSETS.INVENTORY.STOCK_INFO' | translate }}
+          </h3>
+          <div class="grid grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.INVENTORY.CURRENT_STOCK' | translate }}
+              </label>
+              <p-inputNumber 
+                [(ngModel)]="currentPart.currentStock" 
+                [name]="'currentStock'"
+                [showButtons]="true" 
+                [min]="0"
+                class="w-full"
+              ></p-inputNumber>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.INVENTORY.MIN_STOCK' | translate }}
+              </label>
+              <p-inputNumber 
+                [(ngModel)]="currentPart.minStock" 
+                [name]="'minStock'"
+                [showButtons]="true" 
+                [min]="0"
+                class="w-full"
+              ></p-inputNumber>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.INVENTORY.MAX_STOCK' | translate }}
+              </label>
+              <p-inputNumber 
+                [(ngModel)]="currentPart.maxStock" 
+                [name]="'maxStock'"
+                [showButtons]="true" 
+                [min]="0"
+                class="w-full"
+              ></p-inputNumber>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cost Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'ASSETS.INVENTORY.COST_INFO' | translate }}
+          </h3>
+          <div>
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'ASSETS.INVENTORY.UNIT_COST' | translate }}
+            </label>
+            <p-inputNumber 
+              [(ngModel)]="currentPart.unitCost" 
+              [name]="'unitCost'"
+              [showButtons]="true" 
+              [min]="0" 
+              [mode]="'decimal'" 
+              class="w-full"
+            ></p-inputNumber>
+          </div>
+        </div>
+      </div>
+    </form>
+    <ng-template pTemplate="footer">
+      <p-button 
+        [label]="'COMMON.CANCEL' | translate" 
+        icon="pi pi-times" 
+        (onClick)="dialogVisible = false" 
+        [text]="true">
+      </p-button>
+      <p-button 
+        [label]="'COMMON.SAVE' | translate" 
+        icon="pi pi-check" 
+        (onClick)="savePart()" 
+        styleClass="p-button-primary">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+
+  <p-confirmDialog></p-confirmDialog>
+  <p-toast></p-toast>
 </div>

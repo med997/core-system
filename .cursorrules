@@ -1,0 +1,419 @@
+# Cursor Rules for Core System
+
+## Translation Requirements (CRITICAL)
+
+**ALWAYS** when adding new components or modifying existing ones:
+
+1. **Extract all translation keys** used in templates and TypeScript files
+2. **Add ALL translation keys** to BOTH `apps/web/src/assets/i18n/ar.json` AND `apps/web/src/assets/i18n/en.json`
+3. **Verify** that every `'KEY' | translate` has a corresponding entry in both translation files
+4. **Never** commit components with hardcoded text or missing translation keys
+
+### Translation Key Pattern:
+- Use hierarchical structure: `MODULE.SECTION.KEY`
+- Example: `HR.EMPLOYEES.TITLE`, `HR.DEPARTMENTS.ADD`
+- Always add to both Arabic (ar.json) and English (en.json) files
+
+### Checklist Before Completing Any Component:
+- [ ] All text in templates uses `'KEY' | translate`
+- [ ] All translation keys exist in `ar.json`
+- [ ] All translation keys exist in `en.json`
+- [ ] No hardcoded Arabic or English text in templates
+- [ ] All dynamic keys (like `STATUS_${status}`) have base translations
+
+### When Adding New Features:
+1. Create component with translation keys
+2. **IMMEDIATELY** add all keys to both i18n files
+3. Test that translations work
+4. Only then mark task as complete
+
+## Component Design Standards
+
+### Dialog Design:
+- Use `[style]="{ width: '90vw', maxWidth: '800px' }"` for all dialogs
+- Use `space-y-6` for spacing between sections
+- Use section headers: `<h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">`
+- Use `grid grid-cols-2 gap-4` for form fields
+- Use `p-button` (not `button pButton`) in footer templates
+- Labels: `class="block text-sm font-medium text-surface-700 mb-2"`
+- Inputs: `class="w-full"` with `[name]` attribute for form validation
+
+## Scope Strategy (CRITICAL - Tenant Isolation)
+
+**ALWAYS** ensure all HR features (and all features) are integrated with tenant strategy (business and branches):
+
+1. **In ALL API Procedures**:
+   - ✅ **ALWAYS** use `getBusinessId(ctx.prisma, ctx.user?.id)` helper function
+   - ✅ **ALWAYS** filter `findMany`, `findFirst`, `findUnique` by `businessId` in `where` clause
+   - ✅ **ALWAYS** add `businessId` to `create` operations
+   - ✅ **ALWAYS** verify `businessId` matches before `update` or `delete` operations
+   - ✅ **ALWAYS** include `branchId` filtering when applicable (optional but should be supported)
+
+2. **For Models WITHOUT direct businessId** (e.g., `HrDailyAttendance`, `HrEmploymentDetail`):
+   - ✅ **NEVER** use `businessId` directly in `where` clause - it will cause TypeScript error: `TS2353: Object literal may only specify known properties, and 'businessId' does not exist`
+   - ✅ **ALWAYS** use relation filter through parent model (e.g., `employee: { businessId }`)
+   - ✅ **ALWAYS** verify through related model in `findOne`, `update`, `delete` operations
+   - ✅ **ALWAYS** include related model in `where` clause for `findMany` queries
+   - ✅ Throw `FORBIDDEN` error if businessId doesn't match
+   
+   **Example for Models without direct businessId:**
+   ```typescript
+   // ❌ WRONG - Will cause TypeScript error: TS2353
+   const items = await ctx.prisma.hrDailyAttendance.findMany({
+     where: {
+       businessId, // ERROR: businessId doesn't exist on HrDailyAttendance
+     },
+   });
+   
+   // ✅ CORRECT - Use relation filter
+   const items = await ctx.prisma.hrDailyAttendance.findMany({
+     where: {
+       employee: {
+         businessId, // Filter through employee relation
+       },
+     },
+   });
+   
+   // ✅ CORRECT - Verify in findOne/update/delete
+   const item = await ctx.prisma.hrDailyAttendance.findFirst({
+     where: {
+       id: input.id,
+       employee: {
+         businessId, // Verify through employee relation
+       },
+     },
+   });
+   
+   // Or verify after fetch:
+   const item = await ctx.prisma.hrDailyAttendance.findFirst({
+     where: { id: input.id },
+     include: { employee: true },
+   });
+   if (item?.employee.businessId !== businessId) {
+     throw new TRPCError({ code: 'FORBIDDEN' });
+   }
+   ```
+   
+   **Example for Models without direct businessId:**
+   ```typescript
+   // ❌ WRONG - Will cause TypeScript error
+   const items = await ctx.prisma.hrDailyAttendance.findMany({
+     where: {
+       businessId, // ERROR: businessId doesn't exist on HrDailyAttendance
+     },
+   });
+   
+   // ✅ CORRECT - Use relation filter
+   const items = await ctx.prisma.hrDailyAttendance.findMany({
+     where: {
+       employee: {
+         businessId, // Filter through employee relation
+       },
+     },
+   });
+   
+   // ✅ CORRECT - Verify in findOne/update/delete
+   const item = await ctx.prisma.hrDailyAttendance.findFirst({
+     where: {
+       id: input.id,
+       employee: {
+         businessId, // Verify through employee relation
+       },
+     },
+   });
+   
+   // Or verify after fetch:
+   const item = await ctx.prisma.hrDailyAttendance.findFirst({
+     where: { id: input.id },
+     include: { employee: true },
+   });
+   if (item?.employee.businessId !== businessId) {
+     throw new TRPCError({ code: 'FORBIDDEN' });
+   }
+   ```
+
+3. **Pattern for findAll queries**:
+   ```typescript
+   const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+   const items = await ctx.prisma.model.findMany({
+     where: {
+       businessId, // ALWAYS required
+       ...(input.branchId !== undefined && { branchId: input.branchId }),
+       // other filters...
+     },
+   });
+   ```
+
+4. **Pattern for findOne queries**:
+   ```typescript
+   const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+   const item = await ctx.prisma.model.findFirst({
+     where: {
+       id: input.id,
+       businessId, // ALWAYS required
+     },
+   });
+   ```
+
+5. **Pattern for create mutations**:
+   ```typescript
+   const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+   const item = await ctx.prisma.model.create({
+     data: {
+       businessId, // ALWAYS required
+       branchId: input.branchId || null,
+       // other fields...
+     },
+   });
+   ```
+
+6. **Pattern for update/delete mutations**:
+   ```typescript
+   const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+   const existing = await ctx.prisma.model.findFirst({
+     where: {
+       id: input.id,
+       businessId, // Verify ownership
+     },
+   });
+   if (!existing) throw new TRPCError({ code: 'NOT_FOUND' });
+   // Then proceed with update/delete
+   ```
+
+7. **Checklist for Scope Strategy**:
+   - [ ] All `findAll` queries filter by `businessId` (directly or through relation)
+   - [ ] All `findOne` queries filter by `businessId` (directly or through relation)
+   - [ ] All `create` mutations include `businessId` (directly or through parent)
+   - [ ] All `update` mutations verify `businessId` ownership (directly or through relation)
+   - [ ] All `delete` mutations verify `businessId` ownership (directly or through relation)
+   - [ ] `branchId` filtering supported where applicable
+   - [ ] **CRITICAL**: For models WITHOUT direct `businessId`, use relation filter (e.g., `employee: { businessId }`) - NEVER use `businessId` directly
+   - [ ] Error handling for unauthorized access (FORBIDDEN)
+   
+8. **Common Mistakes to Avoid (CRITICAL)**:
+   - ❌ **NEVER** use `businessId` in `where` clause for models that don't have it directly (e.g., `HrDailyAttendance`, `HrEmploymentDetail`)
+   - ❌ **NEVER** assume all models have `businessId` field - always check schema first
+   - ✅ **ALWAYS** check Prisma schema to see if model has `businessId` field before using it
+   - ✅ **ALWAYS** use relation filter for models without direct `businessId`
+   - ✅ **ALWAYS** verify `businessId` through parent model in `update`/`delete` operations
+   - ✅ **ALWAYS** remember: If you get `TS2353: businessId does not exist` error, the model doesn't have `businessId` directly - use relation filter instead
+
+**CRITICAL**: Data isolation per business/branch is a security requirement. Never skip businessId filtering!
+
+## Accounting System Integration (CRITICAL)
+
+**ALWAYS** ensure all features that require accounting integration are properly integrated:
+
+1. **Features Requiring Accounting Integration**:
+   - ✅ **Payroll** - Create journal entries when:
+     - Approving payroll (expense recognition)
+     - Paying payroll (payment entry)
+   - ✅ **Employee Loans** - Create journal entries when:
+     - Approving loans (loan disbursement)
+   - ✅ **Payment Orders** - Create journal entries when paying
+   - ✅ **Inventory Payment Vouchers** - Create journal entries when paying
+   - ❌ **Leave Requests** - No accounting integration needed
+   - ❌ **Attendance** - No accounting integration needed
+   - ❌ **Work Schedules** - No accounting integration needed
+
+2. **Pattern for Accounting Integration**:
+   ```typescript
+   // Helper functions (reuse existing)
+   async function createJournalEntry(prisma, data) { ... }
+   async function findAccount(prisma, businessId, accountCode) { ... }
+   
+   // In mutation (e.g., approve, pay):
+   try {
+     const account1 = await findAccount(ctx.prisma, businessId, '510'); // Account code
+     const account2 = await findAccount(ctx.prisma, businessId, '210');
+     
+     await createJournalEntry(ctx.prisma, {
+       businessId,
+       branchId: item.branchId || undefined,
+       entryDate: new Date(),
+       description: `Description - ${item.number}`,
+       referenceType: 'feature_type', // e.g., 'payroll', 'employee_loan'
+       referenceId: item.id,
+       sourceSystem: 'hr', // or 'inventory', 'assets', etc.
+       createdBy: ctx.user?.id || '',
+       lines: [
+         {
+           accountId: account1.id,
+           debit: amount,
+           credit: 0,
+           description: 'Description',
+         },
+         {
+           accountId: account2.id,
+           debit: 0,
+           credit: amount,
+           description: 'Description',
+         },
+       ],
+     });
+   } catch (error) {
+     // Log error but don't fail the operation
+     console.error('Failed to create accounting entry:', error);
+   }
+   ```
+
+3. **Common Accounting Scenarios**:
+   - **Payroll Approval**: 
+     - Debit: Salary Expense (510), Allowances Expense (511)
+     - Credit: Employee Payables (210), Social Insurance (211)
+   - **Payroll Payment**:
+     - Debit: Employee Payables (210)
+     - Credit: Cash (101) or Bank (102)
+   - **Employee Loan Approval**:
+     - Debit: Employee Loans (114)
+     - Credit: Cash (101) or Bank (102)
+
+4. **Checklist for Accounting Integration**:
+   - [ ] Identify if feature needs accounting integration
+   - [ ] Use `createJournalEntry` helper function
+   - [ ] Use `findAccount` helper function to get accounts
+   - [ ] Create balanced journal entries (debit = credit)
+   - [ ] Include proper `referenceType` and `referenceId`
+   - [ ] Set correct `sourceSystem` (hr, inventory, assets, etc.)
+   - [ ] Handle errors gracefully (log but don't fail operation)
+   - [ ] Test accounting entries are created correctly
+
+5. **Common Mistakes to Avoid**:
+   - ❌ **NEVER** forget to create journal entry for financial transactions
+   - ❌ **NEVER** create unbalanced journal entries (debit ≠ credit)
+   - ❌ **NEVER** hardcode account IDs - always use `findAccount` with account codes
+   - ❌ **NEVER** fail the main operation if accounting entry creation fails (log error instead)
+   - ✅ **ALWAYS** verify account codes exist in chart of accounts
+   - ✅ **ALWAYS** include proper descriptions in journal entries
+   - ✅ **ALWAYS** link journal entries to source records via `referenceType` and `referenceId`
+
+**CRITICAL**: Accounting integration is required for all financial transactions. Missing journal entries will cause accounting discrepancies!
+
+## Complete Field Mapping (CRITICAL)
+
+**ALWAYS** ensure ALL fields from Prisma schema are included in API schemas and mutations:
+
+1. **When Creating Schemas**:
+   - ✅ **ALWAYS** compare Zod schema with Prisma model
+   - ✅ **ALWAYS** include ALL fields from Prisma schema (even optional ones)
+   - ✅ **ALWAYS** use correct types (z.coerce.number() for Decimal, z.coerce.date() for DateTime/Date)
+   - ✅ **ALWAYS** mark optional fields with `.nullable().optional()` or `.optional()`
+
+2. **When Creating Mutations**:
+   - ✅ **ALWAYS** map ALL input fields to Prisma `data` object
+   - ✅ **ALWAYS** handle null/undefined values correctly (use `|| null` or `?? defaultValue`)
+   - ✅ **ALWAYS** include computed fields (e.g., `totalAmount = amount * (1 + interestRate)`)
+   - ✅ **ALWAYS** set default values for fields with defaults in Prisma
+
+3. **When Updating Mutations**:
+   - ✅ **ALWAYS** allow updating ALL updatable fields
+   - ✅ **ALWAYS** use `!== undefined` check before updating optional fields
+   - ✅ **ALWAYS** preserve existing values if field not provided
+
+4. **Pattern for Complete Field Mapping**:
+   ```typescript
+   // 1. Read Prisma schema model
+   // 2. Create Zod schema with ALL fields
+   const modelSchema = z.object({
+     // Required fields
+     field1: z.string(),
+     field2: z.coerce.number(),
+     // Optional fields
+     field3: z.string().nullable().optional(),
+     field4: z.coerce.date().nullable().optional(),
+     // Enums
+     status: z.enum(['active', 'inactive']).optional(),
+   });
+   
+   // 3. In create mutation - map ALL fields
+   const item = await ctx.prisma.model.create({
+     data: {
+       field1: input.field1,
+       field2: input.field2,
+       field3: input.field3 || null,
+       field4: input.field4 || null,
+       status: input.status || 'active',
+       // Computed fields
+       totalAmount: input.amount * (1 + input.rate),
+     },
+   });
+   
+   // 4. In update mutation - allow updating ALL fields
+   const updated = await ctx.prisma.model.update({
+     where: { id: input.id },
+     data: {
+       field1: input.field1 !== undefined ? input.field1 : undefined,
+       field2: input.field2 !== undefined ? input.field2 : undefined,
+       field3: input.field3 !== undefined ? input.field3 : undefined,
+       // Only update if provided
+     },
+   });
+   ```
+
+5. **Checklist for Complete Field Mapping**:
+   - [ ] All Prisma model fields are in Zod schema
+   - [ ] All Zod schema fields are in create mutation
+   - [ ] All Zod schema fields are in update mutation (where applicable)
+   - [ ] Computed fields are calculated correctly
+   - [ ] Default values match Prisma defaults
+   - [ ] Null/undefined handling is correct
+   - [ ] Types match (Decimal → number, DateTime → date)
+
+6. **Common Mistakes to Avoid**:
+   - ❌ **NEVER** skip fields from Prisma schema in Zod schema
+   - ❌ **NEVER** forget computed fields (e.g., totalAmount, remainingAmount)
+   - ❌ **NEVER** hardcode values that should come from input
+   - ❌ **NEVER** use wrong types (e.g., string for Decimal, number for DateTime)
+   - ✅ **ALWAYS** verify field mapping by comparing Prisma schema with Zod schema
+   - ✅ **ALWAYS** test create/update with all fields
+   - ✅ **ALWAYS** check business logic requires all fields
+
+**CRITICAL**: Incomplete field mapping causes data loss and business logic errors. Always verify ALL fields are included!
+
+## Error Handling
+
+- Use `TRPCError` for API errors
+- Show user-friendly messages via `MessageService`
+- Always include error translations in i18n files
+
+## Change Detection & Data Loading (CRITICAL)
+
+**ALWAYS** ensure data is displayed immediately when screen opens:
+
+1. **After async data loading**, explicitly trigger change detection:
+   ```typescript
+   import { ChangeDetectorRef } from '@angular/core';
+   
+   constructor(private cdr: ChangeDetectorRef) {}
+   
+   async loadData() {
+     this.loading = true;
+     try {
+       const data = await this.trpc.client.module.procedure.query();
+       this.items = data;
+     } finally {
+       this.loading = false;
+       this.cdr.detectChanges(); // CRITICAL: Force change detection
+     }
+   }
+   ```
+
+2. **In ngOnInit/ngAfterViewInit**, ensure data loads and view updates:
+   - Use `ChangeDetectorRef.detectChanges()` after async operations
+   - Or use `ChangeDetectorRef.markForCheck()` if using OnPush strategy
+   - Consider using `async` pipe in templates when possible
+
+3. **Common Issues to Avoid**:
+   - ❌ Loading data in `ngOnInit` without triggering change detection
+   - ❌ Using `setTimeout` or `setInterval` without change detection
+   - ❌ Updating data outside Angular zone
+   - ✅ Always call `cdr.detectChanges()` after async data updates
+   - ✅ Use `async` pipe in templates for observables
+
+4. **Checklist for Data Loading**:
+   - [ ] Data loads in `ngOnInit` or `ngAfterViewInit`
+   - [ ] `ChangeDetectorRef.detectChanges()` called after async data updates
+   - [ ] Loading state properly managed
+   - [ ] Data appears immediately when screen opens (no click required)
+   - [ ] Test: Open screen → Data should appear without clicking
+

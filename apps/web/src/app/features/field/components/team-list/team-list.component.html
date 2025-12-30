@@ -1,0 +1,178 @@
+<div class="team-list-container space-y-6 animate-fade-in">
+  <p-toast></p-toast>
+
+  <!-- Header -->
+  <div class="flex items-center justify-between">
+    <div>
+      <div class="flex items-center gap-3 mb-1">
+        <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
+          <i class="pi pi-users text-xl"></i>
+        </div>
+        <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'FIELD.TEAMS.TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
+      <p class="text-surface-500 text-lg ms-14">{{ 'FIELD.TEAMS.SUBTITLE' | translate }}</p>
+    </div>
+    <p-button
+      [label]="'FIELD.TEAMS.ADD_NEW' | translate"
+      icon="pi pi-plus"
+      (onClick)="onAdd()"
+      styleClass="p-button-primary"
+    ></p-button>
+  </div>
+
+  <!-- Filters -->
+  <p-card class="glass-card">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          <i class="pi pi-search"></i>{{'COMMON.SEARCH' | translate}}
+          </label>
+          <input
+            type="text"
+            pInputText
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearch()"
+            (keyup.enter)="onSearch()"
+            [placeholder]="'FIELD.TEAMS.SEARCH_PLACEHOLDER' | translate"
+            class="w-full"
+          />
+     
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.TEAMS.STATUS' | translate }}
+        </label>
+        <p-select
+          [options]="statusOptions"
+          appendTo="body"
+          [(ngModel)]="isActiveFilter"
+          (onChange)="onFilterChange()"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.TEAMS.SELECT_STATUS' | translate"
+          class="w-full"
+        ></p-select>
+      </div>
+    </div>
+  </p-card>
+
+  <!-- Teams Table -->
+  <p-card class="glass-card">
+    <p-table
+      [value]="teams"
+      [loading]="loading"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [globalFilterFields]="['name', 'code', 'description']"
+      styleClass="p-datatable-sm"
+      [tableStyle]="{ 'min-width': '50rem' }"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>{{ 'FIELD.TEAMS.CODE' | translate }}</th>
+          <th>{{ 'FIELD.TEAMS.NAME' | translate }}</th>
+          <th>{{ 'FIELD.TEAMS.SPECIALIZATION' | translate }}</th>
+          <th>{{ 'FIELD.TEAMS.LEADER' | translate }}</th>
+          <th>{{ 'FIELD.TEAMS.MEMBERS_COUNT' | translate }}</th>
+          <th>{{ 'FIELD.TEAMS.OPERATIONS_COUNT' | translate }}</th>
+          <th>{{ 'FIELD.TEAMS.STATUS' | translate }}</th>
+          <th>{{ 'COMMON.ACTIONS' | translate }}</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-team>
+        <tr>
+          <td>
+            <span class="font-semibold">{{ team.code }}</span>
+          </td>
+          <td>{{ team.name }}</td>
+          <td>
+            <span *ngIf="team.specialization" class="text-surface-600">
+              {{ team.specialization }}
+            </span>
+            <span *ngIf="!team.specialization" class="text-surface-400">
+              {{ 'COMMON.NOT_SPECIFIED' | translate }}
+            </span>
+          </td>
+          <td>
+            <span *ngIf="team.teamLeader" class="text-surface-700">
+              {{ team.teamLeader.name }}
+            </span>
+            <span *ngIf="!team.teamLeader" class="text-surface-400">
+              {{ 'COMMON.NOT_ASSIGNED' | translate }}
+            </span>
+          </td>
+          <td>
+            <span class="font-semibold">{{ team.members?.length || 0 }}</span>
+          </td>
+          <td>
+            <span class="font-semibold">{{ team._count?.assignedOperations || 0 }}</span>
+          </td>
+          <td>
+            <p-tag
+              [value]="getStatusLabel(team.isActive) | translate"
+              [severity]="getStatusSeverity(team.isActive)"
+            ></p-tag>
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <p-button
+                icon="pi pi-eye"
+                [text]="true"
+                [rounded]="true"
+                [severity]="'info'"
+                (onClick)="onView(team)"
+                [pTooltip]="'FIELD.TEAMS.VIEW_DETAILS' | translate"
+              ></p-button>
+              <p-button
+                icon="pi pi-pencil"
+                [text]="true"
+                [rounded]="true"
+                severity="warn"
+                (onClick)="onEdit(team)"
+                [pTooltip]="'FIELD.TEAMS.EDIT' | translate"
+              ></p-button>
+              <p-button
+                icon="pi pi-trash"
+                [text]="true"
+                [rounded]="true"
+                [severity]="'danger'"
+                (onClick)="onDelete(team)"
+                [pTooltip]="'FIELD.TEAMS.DELETE' | translate"
+              ></p-button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="8" class="text-center py-8">
+            <div class="text-surface-500">
+              <i class="pi pi-inbox text-4xl mb-4 block"></i>
+              <p>{{ 'FIELD.TEAMS.NO_DATA' | translate }}</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+
+  <!-- Add/Edit Dialog -->
+  <app-team-form
+    *ngIf="showAddDialog || showEditDialog"
+    [team]="selectedTeam"
+    [visible]="showAddDialog || showEditDialog"
+    (saved)="onFormSaved()"
+    (canceled)="onFormCanceled()"
+  ></app-team-form>
+
+  <!-- Detail Dialog -->
+  <app-team-detail
+    *ngIf="showDetailDialog"
+    [team]="selectedTeam"
+    [visible]="showDetailDialog"
+    (closed)="showDetailDialog = false"
+  ></app-team-detail>
+</div>
+

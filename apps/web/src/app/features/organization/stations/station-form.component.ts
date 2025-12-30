@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
@@ -7,6 +7,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
+import { TrpcService } from '../../../core/trpc/trpc.service';
 
 @Component({
   selector: 'app-station-form',
@@ -40,6 +41,20 @@ import { TranslateModule } from '@ngx-translate/core';
                 </div>
                 
                 <div class="field flex flex-col gap-2">
+                    <label class="text-sm font-semibold text-slate-700">{{ 'ORGANIZATION.STATIONS.FORM.BRANCH_LABEL' | translate }}</label>
+                    <p-select 
+                        [options]="branches" 
+                        [(ngModel)]="station.branchId" 
+                        [placeholder]="'ORGANIZATION.STATIONS.FORM.BRANCH_PLACEHOLDER' | translate" 
+                        appendTo="body" 
+                        optionLabel="nameAr" 
+                        optionValue="id" 
+                        [showClear]="true"
+                        class="w-full">
+                    </p-select>
+                </div>
+                
+                <div class="field flex flex-col gap-2">
                     <label class="text-sm font-semibold text-slate-700">{{ 'ORGANIZATION.STATIONS.FORM.LOCATION_LABEL' | translate }}</label>
                     <input pInputText [(ngModel)]="station.location" [placeholder]="'ORGANIZATION.STATIONS.FORM.LOCATION_PLACEHOLDER' | translate" />
                 </div>
@@ -69,17 +84,34 @@ import { TranslateModule } from '@ngx-translate/core';
     </p-dialog>
   `
 })
-export class StationFormComponent {
+export class StationFormComponent implements OnInit {
   @Input() visible = false;
   @Input() station: any = {};
   @Output() visibleChange = new EventEmitter<boolean>();
   @Output() onSave = new EventEmitter<any>();
 
+  private trpc = inject(TrpcService);
+  branches: any[] = [];
+
   types = [
     { label: 'ORGANIZATION.STATIONS.FORM.TYPE_OPT.GEN_DIST', value: 'generation_distribution' },
     { label: 'ORGANIZATION.STATIONS.FORM.TYPE_OPT.SOLAR', value: 'solar' },
-    { label: 'ORGANIZATION.STATIONS.FORM.TYPE_OPT.DIST_ONLY', value: 'distribution_only' }
+    { label: 'ORGANIZATION.STATIONS.FORM.TYPE_OPT.DIST_ONLY', value: 'distribution_only' },
+    { label: 'ORGANIZATION.STATIONS.FORM.TYPE_OPT.GEN_ONLY', value: 'generation_only' }
   ];
+
+  async ngOnInit() {
+    await this.loadBranches();
+  }
+
+  async loadBranches() {
+    try {
+      this.branches = await this.trpc.client.organization.getUserAllowedBranches.query();
+    } catch (error) {
+      console.error('Error loading branches:', error);
+      this.branches = [];
+    }
+  }
 
   cancel() {
     this.visible = false;

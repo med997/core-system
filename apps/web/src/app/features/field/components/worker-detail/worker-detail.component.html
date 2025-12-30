@@ -1,0 +1,142 @@
+<p-dialog
+  [header]="dialogHeader"
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '90vw', maxWidth: '900px' }"
+  [closable]="true"
+  (onHide)="onClose()"
+>
+  <div *ngIf="loading" class="flex justify-center items-center py-8">
+    <i class="pi pi-spin pi-spinner text-2xl text-primary-600"></i>
+  </div>
+
+  <div *ngIf="!loading && workerDetails" class="space-y-6">
+    <!-- Basic Information -->
+    <p-card [header]="'FIELD.WORKERS.DETAILS' | translate">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.CODE' | translate }}
+          </label>
+          <p class="text-surface-900">{{ workerDetails.workerCode }}</p>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.NAME' | translate }}
+          </label>
+          <p class="text-surface-900">{{ workerDetails.name }}</p>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.PHONE' | translate }}
+          </label>
+          <p class="text-surface-900">{{ workerDetails.phone || '-' }}</p>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.EMAIL' | translate }}
+          </label>
+          <p class="text-surface-900">{{ workerDetails.email || '-' }}</p>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.STATUS' | translate }}
+          </label>
+          <p-tag
+            [value]="(workerDetails.isActive ? 'FIELD.WORKERS.ACTIVE' : 'FIELD.WORKERS.INACTIVE') | translate"
+            [severity]="getStatusSeverity(workerDetails.isActive)"
+          ></p-tag>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.AVAILABILITY' | translate }}
+          </label>
+          <p-tag
+            [value]="(workerDetails.isAvailable ? 'FIELD.WORKERS.AVAILABLE' : 'FIELD.WORKERS.NOT_AVAILABLE') | translate"
+            [severity]="getAvailabilitySeverity(workerDetails.isAvailable)"
+          ></p-tag>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.RATING' | translate }}
+          </label>
+          <div class="flex items-center gap-1">
+            <i class="pi pi-star-fill text-yellow-500"></i>
+            <span class="text-surface-900">{{ workerDetails.rating || 0 }}</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.TOTAL_OPERATIONS' | translate }}
+          </label>
+          <p class="text-surface-900">{{ workerDetails.totalOperations || 0 }}</p>
+        </div>
+      </div>
+    </p-card>
+
+    <!-- Specializations & Skills -->
+    <p-card [header]="'FIELD.WORKERS.SPECIALIZATIONS_SKILLS' | translate">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.FORM.SPECIALIZATIONS' | translate }}
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <p-tag
+              *ngFor="let spec of (workerDetails.specializations || [])"
+              [value]="('FIELD.WORKERS.SPECIALIZATIONS.' + spec.toUpperCase()) | translate"
+              severity="info"
+            ></p-tag>
+            <span *ngIf="!workerDetails.specializations || workerDetails.specializations.length === 0" class="text-surface-500">
+              {{ 'COMMON.NOT_SPECIFIED' | translate }}
+            </span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'FIELD.WORKERS.FORM.SKILLS' | translate }}
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <p-tag
+              *ngFor="let skill of (workerDetails.skills || [])"
+              [value]="('FIELD.WORKERS.SKILLS.' + skill.toUpperCase()) | translate"
+              severity="success"
+            ></p-tag>
+            <span *ngIf="!workerDetails.skills || workerDetails.skills.length === 0" class="text-surface-500">
+              {{ 'COMMON.NOT_SPECIFIED' | translate }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </p-card>
+
+    <!-- Teams -->
+    <p-card *ngIf="workerDetails.teamMembers && workerDetails.teamMembers.length > 0" [header]="'FIELD.WORKERS.TEAMS' | translate">
+      <p-table [value]="workerDetails.teamMembers" styleClass="p-datatable-sm">
+        <ng-template pTemplate="header">
+          <tr>
+            <th>{{ 'FIELD.TEAMS.NAME' | translate }}</th>
+            <th>{{ 'FIELD.TEAMS.ROLE' | translate }}</th>
+            <th>{{ 'FIELD.TEAMS.JOINED_AT' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-member>
+          <tr>
+            <td>{{ member.team?.name || '-' }}</td>
+            <td>{{ member.role || '-' }}</td>
+            <td>{{ member.joinedAt | date: 'short' }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  </div>
+</p-dialog>
+

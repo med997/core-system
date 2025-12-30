@@ -15,7 +15,7 @@ export interface Business {
 export interface Station {
     id: string;
     name: string;
-    type: 'generation_distribution' | 'solar' | 'distribution_only';
+    type: 'generation_distribution' | 'solar' | 'distribution_only' | 'generation_only';
     location?: string;
     latitude?: number;
     longitude?: number;

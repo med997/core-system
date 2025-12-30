@@ -47,7 +47,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
                          <i class="pi pi-user absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-500 transition-colors z-10"></i>
                          <input pInputText id="username" [(ngModel)]="username" 
                             class="w-full ps-11 py-3.5 bg-white/70 border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium text-slate-800" 
-                            placeholder="Username or Email" />
+                            [placeholder]="'LOGIN.USERNAME_PLACEHOLDER' | translate" />
                     </div>
                 </div>
                 

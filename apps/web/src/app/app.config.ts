@@ -16,10 +16,9 @@ export class CustomTranslateLoader implements TranslateLoader {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     getTranslation(lang: string): Observable<any> {
         console.log(`Loading inline translations for ${lang}`);
-        if (lang === 'ar') {
-            return of(ar);
-        }
-        return of(en);
+        const translations = lang === 'ar' ? ar : en;
+        console.log('Loaded translations:', Object.keys(translations).slice(0, 5));
+        return of(translations);
     }
 }
 

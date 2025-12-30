@@ -1,14 +1,16 @@
 
 
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject, Observable, from, tap } from 'rxjs';
+import { BehaviorSubject, Observable, from, tap, catchError } from 'rxjs';
 import { TrpcService } from '../trpc/trpc.service';
+import { PermissionService } from '../services/permission.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
   private trpc = inject(TrpcService);
+  private permissionService = inject(PermissionService);
   private currentUserSubject = new BehaviorSubject<any>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
@@ -18,6 +20,8 @@ export class AuthService {
         // Optimistically set something, or decode token.
         // For now just valid.
         this.currentUserSubject.next({ token });
+        // Load permissions if token exists
+        this.permissionService.loadPermissions();
     }
   }
 
@@ -29,7 +33,14 @@ export class AuthService {
         if (res.access_token) {
             localStorage.setItem('access_token', res.access_token);
             this.currentUserSubject.next({ ...res });
+            // Load permissions after successful login
+            this.permissionService.loadPermissions();
         }
+      }),
+      catchError((error: any) => {
+        console.error('Login error details:', error);
+        // Re-throw with a more user-friendly message
+        throw new Error(error?.message || 'Login failed. Please check your credentials.');
       })
     );
   }
@@ -37,5 +48,7 @@ export class AuthService {
   logout() {
     localStorage.removeItem('access_token');
     this.currentUserSubject.next(null);
+    // Clear permissions cache on logout
+    this.permissionService.clearCache();
   }
 }

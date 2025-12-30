@@ -2,13 +2,18 @@
   <!-- Header -->
   <div class="flex justify-between items-center mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.SOLAR.TITLE' | translate }}</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.SOLAR.TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-surface-500">{{ 'ASSETS.SOLAR.SUBTITLE' | translate }}</p>
     </div>
     <div class="flex gap-2">
-      <button class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
-        <span>+ {{ 'ASSETS.SOLAR.ADD_BUTTON' | translate }}</span>
-      </button>
+      <p-button 
+        [label]="'ASSETS.SOLAR.ADD_BUTTON' | translate" 
+        icon="pi pi-plus" 
+        styleClass="p-button-warning">
+      </p-button>
     </div>
   </div>
 
@@ -30,38 +35,52 @@
 
   <!-- Data Table -->
   <div class="bg-surface-0 rounded-lg shadow overflow-hidden">
-    <table class="min-w-full divide-y divide-surface-200">
-      <thead class="bg-surface-50">
-        <tr>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.NAME' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.SOLAR.TOTAL_CAPACITY' | translate }} (kW)</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.SOLAR.PANELS' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.STATUS' | translate }}</th>
-          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.ACTIONS' | translate }}</th>
+    <p-table 
+      [value]="solarStations" 
+      [tableStyle]="{ 'min-width': '50rem' }" 
+      styleClass="p-datatable-sm"
+      [loading]="loading">
+      
+      <ng-template pTemplate="header">
+        <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
+          <th class="p-4 font-semibold">{{ 'BILLING.NAME' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'ASSETS.SOLAR.TOTAL_CAPACITY' | translate }} (kW)</th>
+          <th class="p-4 font-semibold">{{ 'ASSETS.REGISTRY.CURRENT_VALUE' | translate }}</th>
+          <th class="p-4 font-semibold">{{ 'BILLING.STATUS' | translate }}</th>
+          <th class="p-4 font-semibold text-end">{{ 'BILLING.ACTIONS' | translate }}</th>
         </tr>
-      </thead>
-      <tbody class="bg-surface-0 divide-y divide-surface-200">
-        <tr *ngFor="let station of solarStations">
-          <td class="px-6 py-4 whitespace-nowrap">
+      </ng-template>
+
+      <ng-template pTemplate="body" let-station>
+        <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0">
+          <td class="p-4">
             <div class="text-sm font-medium text-surface-900">{{ station.name }}</div>
-            <div class="text-xs text-surface-500">{{ station.id }}</div>
+            <div class="text-xs text-surface-500">{{ station.assetCode || station.id }}</div>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-900">
-            {{ station.capacity }}
+          <td class="p-4 text-sm text-surface-900">
+            {{ (station.purchaseCost || 0) / 1000 | number:'1.0-0' }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
-            {{ station.panels }}
+          <td class="p-4 text-sm text-surface-500">
+            {{ (station.currentValue || station.purchaseCost || 0) | currency }}
           </td>
-          <td class="px-6 py-4 whitespace-nowrap">
-            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-              {{ station.status }}
+          <td class="p-4">
+            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full"
+              [ngClass]="{'bg-green-100 text-green-800': station.status === 'active', 'bg-red-100 text-red-800': station.status !== 'active'}">
+              {{ station.status || 'active' }}
             </span>
           </td>
-          <td class="px-6 py-4 whitespace-nowrap text-end text-sm font-medium">
-            <button class="text-indigo-600 hover:text-indigo-900">View</button>
+          <td class="p-4 text-end">
+            <p-button 
+              [label]="'COMMON.VIEW' | translate" 
+              icon="pi pi-eye" 
+              [text]="true"
+              styleClass="p-button-sm">
+            </p-button>
           </td>
         </tr>
-      </tbody>
-    </table>
+      </ng-template>
+    </p-table>
   </div>
+
+  <p-toast></p-toast>
 </div>

@@ -1,0 +1,120 @@
+<div class="operation-detail-container">
+  <p-toast></p-toast>
+
+  <div class="card" *ngIf="operation">
+    <div class="flex justify-content-between align-items-center mb-4">
+      <h2>{{ 'FIELD.OPERATIONS.DETAIL.TITLE' | translate }}: {{ operation.operationNumber }}</h2>
+      <p-button
+        [label]="'COMMON.BACK' | translate"
+        icon="pi pi-arrow-left"
+        (onClick)="onBack()"
+        [style]="{ width: 'auto' }"
+      ></p-button>
+    </div>
+
+    <p-tabs value="0">
+      <p-tablist>
+        <p-tab value="0">{{ 'FIELD.OPERATIONS.DETAIL.INFO' | translate }}</p-tab>
+        <p-tab value="1" *ngIf="operation.operationType === 'installation'">{{ 'FIELD.OPERATIONS.DETAIL.INSTALLATION' | translate }}</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="0">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.TABLE.OPERATION_NUMBER' | translate }}
+            </label>
+            <p>{{ operation.operationNumber }}</p>
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.TABLE.TYPE' | translate }}
+            </label>
+            <p>{{ 'FIELD.OPERATIONS.TYPES.' + operation.operationType.toUpperCase() | translate }}</p>
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.TABLE.STATUS' | translate }}
+            </label>
+            <p-tag
+              [value]="'FIELD.OPERATIONS.STATUS.' + operation.status.toUpperCase() | translate"
+              [severity]="getStatusSeverity(operation.status)"
+            ></p-tag>
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.TABLE.PRIORITY' | translate }}
+            </label>
+            <p-tag
+              [value]="'FIELD.OPERATIONS.PRIORITY.' + operation.priority.toUpperCase() | translate"
+              [severity]="getPrioritySeverity(operation.priority)"
+            ></p-tag>
+          </div>
+
+          <div class="field col-span-2">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.TABLE.TITLE' | translate }}
+            </label>
+            <p>{{ operation.title }}</p>
+          </div>
+
+          <div class="field col-span-2">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.FORM.DESCRIPTION' | translate }}
+            </label>
+            <p>{{ operation.description || '-' }}</p>
+          </div>
+
+          <div class="field col-span-2">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.OPERATIONS.FORM.ADDRESS' | translate }}
+            </label>
+            <p>{{ operation.address || '-' }}</p>
+          </div>
+        </div>
+        </p-tabpanel>
+
+        <p-tabpanel value="1" *ngIf="operation.operationType === 'installation'">
+        <div *ngIf="operation.installationDetails; else noInstallationDetails">
+          <div class="grid grid-cols-2 gap-4">
+            <div class="field">
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'FIELD.OPERATIONS.INSTALLATION.METER_SERIAL' | translate }}
+              </label>
+              <p>{{ operation.installationDetails.meterSerialNumber || '-' }}</p>
+            </div>
+
+            <div class="field">
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'FIELD.OPERATIONS.INSTALLATION.METER_TYPE' | translate }}
+              </label>
+              <p>{{ operation.installationDetails.meterType || '-' }}</p>
+            </div>
+
+            <div class="field">
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'FIELD.OPERATIONS.INSTALLATION.INITIAL_READING' | translate }}
+              </label>
+              <p>{{ operation.installationDetails.initialReading || '-' }}</p>
+            </div>
+
+            <div class="field">
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'FIELD.OPERATIONS.INSTALLATION.INSTALLATION_DATE' | translate }}
+              </label>
+              <p>{{ operation.installationDetails.installationDate | date: 'short' }}</p>
+            </div>
+          </div>
+        </div>
+        <ng-template #noInstallationDetails>
+          <p>{{ 'FIELD.OPERATIONS.INSTALLATION.NO_DETAILS' | translate }}</p>
+        </ng-template>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+  </div>
+</div>
+

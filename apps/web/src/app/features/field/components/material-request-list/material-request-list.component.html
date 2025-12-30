@@ -1,0 +1,178 @@
+<div class="material-request-list-container space-y-6 animate-fade-in">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Header -->
+  <div class="flex items-center justify-between">
+    <div>
+      <div class="flex items-center gap-3 mb-1">
+        <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
+          <i class="pi pi-shopping-bag text-xl"></i>
+        </div>
+        <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'FIELD.MATERIAL_REQUESTS.TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
+      <p class="text-surface-500 text-lg ms-14">{{ 'FIELD.MATERIAL_REQUESTS.SUBTITLE' | translate }}</p>
+    </div>
+    <p-button
+      [label]="'FIELD.MATERIAL_REQUESTS.ADD_NEW' | translate"
+      icon="pi pi-plus"
+      (onClick)="openNew()"
+      styleClass="p-button-primary"
+    ></p-button>
+  </div>
+
+  <!-- Filters Card -->
+  <p-card class="glass-card">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          <i class="pi pi-search"></i>{{'COMMON.SEARCH' | translate}}
+          </label>
+          <input
+            type="text"
+            pInputText
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearch()"
+            (keyup.enter)="onSearch()"
+            [placeholder]="'FIELD.MATERIAL_REQUESTS.SEARCH_PLACEHOLDER' | translate"
+            class="w-full"
+          />
+      
+      </div>
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.TABLE.STATUS' | translate }}
+        </label>
+        <p-select
+          [options]="statuses"
+          appendTo="body"
+          
+          [(ngModel)]="selectedStatus"
+          [placeholder]="'COMMON.ALL' | translate"
+          optionLabel="label"
+          optionValue="value"
+          
+          (onChange)="onFilterChange()"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'COMMON.DATE_FROM' | translate }}
+        </label>
+        <p-datepicker
+          [(ngModel)]="startDate"
+          appendTo="body"
+          [showIcon]="true"
+          dateFormat="yy/mm/dd"
+          [fluid]="true"
+          (onSelect)="onFilterChange()"
+          [style]="{ width: '100%' }"
+        ></p-datepicker>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'COMMON.DATE_TO' | translate }}
+        </label>
+        <p-datepicker
+          [(ngModel)]="endDate"
+          appendTo="body"
+          [fluid]="true"
+        
+          [showIcon]="true"
+          dateFormat="yy/mm/dd"
+          (onSelect)="onFilterChange()"
+          [style]="{ width: '100%' }"
+        ></p-datepicker>
+      </div>
+    </div>
+  </p-card>
+
+  <!-- Requests Table Card -->
+  <p-card class="glass-card">
+    <p-table
+      [value]="requests"
+      [loading]="loading"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [style]="{ width: '100%' }"
+      styleClass="p-datatable-striped"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th>{{ 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_NUMBER' | translate }}</th>
+          <th>{{ 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_DATE' | translate }}</th>
+          <th>{{ 'FIELD.MATERIAL_REQUESTS.TABLE.OPERATION' | translate }}</th>
+          <th>{{ 'FIELD.MATERIAL_REQUESTS.TABLE.REQUESTED_BY' | translate }}</th>
+          <th>{{ 'FIELD.MATERIAL_REQUESTS.TABLE.STATUS' | translate }}</th>
+          <th>{{ 'FIELD.MATERIAL_REQUESTS.TABLE.ACTIONS' | translate }}</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-request>
+        <tr>
+          <td>{{ request.requestNumber }}</td>
+          <td>{{ request.requestDate | date: 'short' }}</td>
+          <td>{{ request.operation?.operationNumber || '-' }}</td>
+          <td>{{ request.requester?.name || '-' }}</td>
+          <td>
+            <p-tag
+              [value]="'FIELD.MATERIAL_REQUESTS.STATUS.' + request.status.toUpperCase() | translate"
+              [severity]="getStatusSeverity(request.status)"
+            ></p-tag>
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <p-button
+                icon="pi pi-eye"
+                [pTooltip]="'FIELD.MATERIAL_REQUESTS.ACTIONS.VIEW' | translate"
+                [text]="true"
+                [rounded]="true"
+                (onClick)="viewRequest(request)"
+              ></p-button>
+              <p-button
+                *ngIf="request.status === 'pending'"
+                icon="pi pi-check"
+                [pTooltip]="'FIELD.MATERIAL_REQUESTS.ACTIONS.APPROVE' | translate"
+                [text]="true"
+                [rounded]="true"
+                severity="success"
+                (onClick)="approveRequest(request)"
+              ></p-button>
+              <p-button
+                *ngIf="request.status === 'pending'"
+                icon="pi pi-trash"
+                [pTooltip]="'FIELD.MATERIAL_REQUESTS.ACTIONS.DELETE' | translate"
+                [text]="true"
+                [rounded]="true"
+                severity="danger"
+                (onClick)="deleteRequest(request)"
+              ></p-button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="6" class="text-center p-4">
+            {{ 'FIELD.MATERIAL_REQUESTS.NO_REQUESTS' | translate }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+
+  <!-- Material Request Form Dialog -->
+  <app-material-request-form
+    *ngIf="formDialogVisible"
+    [request]="currentRequest"
+    (saved)="onFormSaved()"
+    (cancelled)="onFormCancelled()"
+  ></app-material-request-form>
+</div>
+

@@ -1,0 +1,137 @@
+<p-dialog
+  [header]="dialogHeader"
+  [(visible)]="visible"
+  [style]="{ width: '90vw', maxWidth: '800px' }"
+  [modal]="true"
+  [closable]="true"
+  (onHide)="onCancel()"
+>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <div class="grid grid-cols-2 gap-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.FORM.OPERATION' | translate }}
+        </label>
+        <p-select
+          formControlName="operationId"
+          [options]="operations"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.MATERIAL_REQUESTS.FORM.SELECT_OPERATION' | translate"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.FORM.REQUEST_DATE' | translate }} *
+        </label>
+        <p-datepicker
+          formControlName="requestDate"
+          [showIcon]="true"
+          dateFormat="yy/mm/dd"
+          [style]="{ width: '100%' }"
+        ></p-datepicker>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="flex justify-content-between align-items-center mb-2">
+        <label class="block text-sm font-medium text-surface-700">
+          {{ 'FIELD.MATERIAL_REQUESTS.FORM.ITEMS' | translate }} *
+        </label>
+        <p-button
+          [label]="'FIELD.MATERIAL_REQUESTS.FORM.ADD_ITEM' | translate"
+          icon="pi pi-plus"
+          [text]="true"
+          size="small"
+          (onClick)="addItem()"
+        ></p-button>
+      </div>
+
+      <div formArrayName="items" class="space-y-4">
+        <div *ngFor="let item of itemsFormArray.controls; let i = index" [formGroupName]="i" class="grid grid-cols-4 gap-4 p-4 border border-surface-200 rounded-lg">
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.MATERIAL_REQUESTS.FORM.ITEM' | translate }} *
+            </label>
+            <p-select
+              formControlName="itemId"
+              [options]="items"
+              optionLabel="label"
+              optionValue="value"
+              [placeholder]="'FIELD.MATERIAL_REQUESTS.FORM.SELECT_ITEM' | translate"
+              [style]="{ width: '100%' }"
+            ></p-select>
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.MATERIAL_REQUESTS.FORM.QUANTITY' | translate }} *
+            </label>
+            <input
+              type="number"
+              pInputText
+              formControlName="requestedQuantity"
+              [style]="{ width: '100%' }"
+              [name]="'quantity_' + i"
+            />
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'FIELD.MATERIAL_REQUESTS.FORM.UNIT' | translate }}
+            </label>
+            <p-select
+              formControlName="unitId"
+              [options]="units"
+              optionLabel="label"
+              optionValue="value"
+              [placeholder]="'FIELD.MATERIAL_REQUESTS.FORM.SELECT_UNIT' | translate"
+              [style]="{ width: '100%' }"
+            ></p-select>
+          </div>
+
+          <div class="field flex align-items-end">
+            <p-button
+              icon="pi pi-trash"
+              [text]="true"
+              [rounded]="true"
+              severity="danger"
+              (onClick)="removeItem(i)"
+              [disabled]="itemsFormArray.length === 1"
+            ></p-button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="block text-sm font-medium text-surface-700 mb-2">
+        {{ 'FIELD.MATERIAL_REQUESTS.FORM.NOTES' | translate }}
+      </label>
+      <textarea
+        pInputTextarea
+        formControlName="notes"
+        rows="3"
+        [style]="{ width: '100%' }"
+      ></textarea>
+    </div>
+
+    <div class="flex justify-content-end gap-2 pt-4 border-t border-surface-200">
+      <p-button
+        [label]="'COMMON.CANCEL' | translate"
+        icon="pi pi-times"
+        (onClick)="onCancel()"
+        [text]="true"
+      ></p-button>
+      <p-button
+        [label]="'COMMON.SAVE' | translate"
+        icon="pi pi-check"
+        type="submit"
+        [loading]="loading"
+      ></p-button>
+    </div>
+  </form>
+</p-dialog>
+
