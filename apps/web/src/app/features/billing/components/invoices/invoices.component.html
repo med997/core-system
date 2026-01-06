@@ -93,14 +93,7 @@
           </td>
           <td>
             <span class="px-2 py-1 rounded text-xs font-semibold"
-              [ngClass]="{
-                'bg-gray-100 text-gray-800': invoice.status === 'draft',
-                'bg-blue-100 text-blue-800': invoice.status === 'issued',
-                'bg-green-100 text-green-800': invoice.status === 'paid',
-                'bg-yellow-100 text-yellow-800': invoice.status === 'partial',
-                'bg-red-100 text-red-800': invoice.status === 'overdue',
-                'bg-gray-100 text-gray-800': invoice.status === 'cancelled'
-              }">
+              [ngClass]="getStatusClass(invoice.status)">
               {{ invoice.status }}
             </span>
           </td>

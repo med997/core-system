@@ -1,11 +1,10 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
@@ -13,7 +12,7 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -22,69 +21,21 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     TranslateModule,
+    ButtonModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
-    ButtonModule,
     DialogModule,
     InputTextModule,
     TextareaModule,
     InputNumberModule,
     Select,
     FormsModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   template: `
     <div class="position-list-container">
-      <div class="header">
-        <h2>{{ 'HR.POSITIONS.TITLE' | translate }}</h2>
-        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        <button pButton type="button" icon="pi pi-plus" [label]="'HR.POSITIONS.ADD' | translate" (click)="onAdd()"></button>
-      </div>
-
-      <p-table [value]="positions" [loading]="loading" [paginator]="true" [rows]="10">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'HR.POSITIONS.CODE' | translate }}</th>
-            <th>{{ 'HR.POSITIONS.TITLE' | translate }}</th>
-            <th>{{ 'HR.POSITIONS.DEPARTMENT' | translate }}</th>
-            <th>{{ 'HR.POSITIONS.LEVEL' | translate }}</th>
-            <th>{{ 'COMMON.STATUS' | translate }}</th>
-            <th>{{ 'COMMON.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-position>
-          <tr>
-            <td>{{ position.code }}</td>
-            <td>{{ position.title }}</td>
-            <td>{{ position.department?.name || '-' }}</td>
-            <td>{{ position.level || '-' }}</td>
-            <td>
-              <span [class]="'status-badge status-' + (position.isActive ? 'active' : 'inactive')">
-                {{ (position.isActive ? 'COMMON.ACTIVE' : 'COMMON.INACTIVE') | translate }}
-              </span>
-            </td>
-            <td>
-              <button pButton type="button" icon="pi pi-pencil" (click)="onEdit(position)" class="p-button-text"></button>
-              <button pButton type="button" icon="pi pi-trash" (click)="onDelete(position)" class="p-button-text p-button-danger"></button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td [attr.colspan]="6" class="py-12 text-center text-slate-500">
-              <div class="flex flex-col items-center">
-                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
-                  <i class="pi pi-briefcase text-3xl"></i>
-                </div>
-                <p class="font-medium text-lg text-slate-600">{{ 'HR.POSITIONS.NO_DATA' | translate }}</p>
-                <p class="text-sm mt-1">{{ 'HR.POSITIONS.NO_DATA_DESC' | translate }}</p>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -272,6 +223,8 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `]
 })
 export class PositionListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['hr-positions'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -279,17 +232,17 @@ export class PositionListComponent implements OnInit {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
 
-  positions: any[] = [];
   departments: any[] = [];
   salaryGrades: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentPosition: any = {};
+
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
     await this.loadDepartments();
     await this.loadSalaryGrades();
-    await this.loadPositions();
+    this.initializeTableConfig();
   }
 
   async loadSalaryGrades() {
@@ -306,27 +259,135 @@ export class PositionListComponent implements OnInit {
     try {
       const result = await this.trpc.client.hr.departments.findAll.query({});
       this.departments = result || [];
+      // Update filter options after departments are loaded
+      if (this.tableConfig) {
+        const departmentFilter = this.tableConfig.filters.find(f => f.field === 'departmentId');
+        if (departmentFilter) {
+          departmentFilter.options = this.departments.map((d: any) => ({
+            label: d.name,
+            value: d.id,
+          }));
+        }
+      }
     } catch (error) {
       console.error('Error loading departments:', error);
     }
   }
 
-  async loadPositions() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.hr.positions.findAll.query({});
-      this.positions = result || [];
-    } catch (error) {
-      console.error('Error loading positions:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('HR.POSITIONS.ERROR_LOADING'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-briefcase',
+        title: 'HR.POSITIONS.TITLE',
+        subtitle: 'HR.POSITIONS.SUBTITLE',
+        addButton: {
+          label: 'HR.POSITIONS.ADD',
+          handler: () => this.onAdd(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'HR.POSITIONS.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'title',
+          header: 'HR.POSITIONS.TITLE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'department',
+          header: 'HR.POSITIONS.DEPARTMENT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.department?.name || '-',
+        },
+        {
+          field: 'level',
+          header: 'HR.POSITIONS.LEVEL',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'isActive',
+          header: 'COMMON.STATUS',
+          type: 'boolean',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'departmentId',
+          type: 'select',
+          label: 'HR.POSITIONS.FILTER_DEPARTMENT',
+          placeholder: 'HR.POSITIONS.FILTER_DEPARTMENT',
+          options: this.departments.map((d: any) => ({
+            label: d.name,
+            value: d.id,
+          })),
+        },
+        {
+          field: 'isActive',
+          type: 'select',
+          label: 'COMMON.STATUS',
+          placeholder: 'COMMON.STATUS',
+          options: [
+            { label: 'COMMON.ACTIVE', value: true },
+            { label: 'COMMON.INACTIVE', value: false },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.onEdit(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.onDelete(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {};
+          if (params.departmentId) {
+            queryParams.departmentId = params.departmentId;
+          }
+          if (params.isActive !== undefined && params.isActive !== null) {
+            queryParams.isActive = params.isActive;
+          }
+          const result = await this.trpc.client.hr.positions.findAll.query(queryParams);
+          return {
+            items: result || [],
+            total: result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading positions:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('HR.POSITIONS.ERROR_LOADING'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50, 100],
+      },
+      emptyMessage: 'HR.POSITIONS.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   onAdd() {
@@ -352,7 +413,7 @@ export class PositionListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('HR.POSITIONS.DELETE_SUCCESS'),
           });
-          await this.loadPositions();
+          this.baseTable?.reload();
         } catch (error) {
           this.messageService.add({
             severity: 'error',
@@ -382,7 +443,7 @@ export class PositionListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadPositions();
+      this.baseTable?.reload();
     } catch (error) {
       this.messageService.add({
         severity: 'error',

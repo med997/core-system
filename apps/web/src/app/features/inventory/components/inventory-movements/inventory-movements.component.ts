@@ -1,6 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -12,15 +11,14 @@ import { MessageService } from 'primeng/api';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-inventory-movements',
   standalone: true,
   imports: [
     CommonModule,
-    TableModule,
     ButtonModule,
     DialogModule,
     InputNumberModule,
@@ -30,72 +28,12 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     ToastModule,
     TranslateModule,
     FormsModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="space-y-8 animate-fade-in">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-3 mb-1">
-            <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
-              <i class="pi pi-arrows-h text-xl"></i>
-            </div>
-            <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'INVENTORY.MOVEMENTS.TITLE' | translate }}</h1>
-            <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-          </div>
-          <p class="text-surface-500 text-lg ms-14">{{ 'INVENTORY.MOVEMENTS.SUBTITLE' | translate }}</p>
-        </div>
-        <p-button 
-          [label]="'INVENTORY.MOVEMENTS.NEW_MOVEMENT' | translate" 
-          icon="pi pi-plus" 
-          (onClick)="openNew()" 
-          styleClass="p-button-primary shadow-lg shadow-primary-500/20">
-        </p-button>
-      </div>
-
-      <div class="glass-panel rounded-2xl p-6 border border-surface-200/50">
-        <p-table 
-          [value]="movements" 
-          [tableStyle]="{ 'min-width': '50rem' }" 
-          styleClass="p-datatable-sm"
-          [loading]="loading">
-          
-          <ng-template pTemplate="header">
-            <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
-              <th class="p-4 font-semibold">{{ 'INVENTORY.MOVEMENTS.TABLE.DATE' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.MOVEMENTS.TABLE.NUMBER' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.MOVEMENTS.TABLE.TYPE' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.MOVEMENTS.TABLE.ITEM' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.MOVEMENTS.TABLE.QUANTITY' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.MOVEMENTS.TABLE.WAREHOUSE' | translate }}</th>
-              <th class="p-4 font-semibold text-end">{{ 'INVENTORY.MOVEMENTS.TABLE.ACTIONS' | translate }}</th>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="body" let-movement>
-            <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0 group">
-              <td class="p-4">{{ movement.movementDate | date:'short' }}</td>
-              <td class="p-4 font-mono text-sm">{{ movement.movementNumber }}</td>
-              <td class="p-4">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700 border border-primary-100">
-                  {{ movement.movementType }}
-                </span>
-              </td>
-              <td class="p-4">{{ movement.item?.name || '-' }}</td>
-              <td class="p-4">{{ movement.quantity }}</td>
-              <td class="p-4">{{ movement.toWarehouse?.name || movement.fromWarehouse?.name || '-' }}</td>
-              <td class="p-4 text-end">
-                <button 
-                  (click)="viewMovement(movement)" 
-                  class="p-2 text-surface-400 hover:text-primary-600 transition-colors opacity-0 group-hover:opacity-100">
-                  <i class="pi pi-eye"></i>
-                </button>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <!-- Movement Dialog -->
       <p-dialog 
@@ -223,9 +161,14 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `
 })
 export class InventoryMovementsComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['inventory-movements'];
-  movements: any[] = [];
-  loading = false;
+  private trpc = inject(TrpcService);
+  private messageService = inject(MessageService);
+  private translate = inject(TranslateService);
+  private cdr = inject(ChangeDetectorRef);
+
   dialogVisible = false;
   viewDialogVisible = false;
   currentMovement: any = {};
@@ -240,40 +183,162 @@ export class InventoryMovementsComponent implements OnInit {
     { label: 'TRANSFER', value: 'transfer' },
     { label: 'ADJUSTMENT', value: 'adjustment' },
   ];
-
-  constructor(
-    private trpc: TrpcService,
-    private messageService: MessageService,
-    private translate: TranslateService,
-    private cdr: ChangeDetectorRef
-  ) {}
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
-    await Promise.all([this.loadMovements(), this.loadItems(), this.loadWarehouses()]);
+    await Promise.all([this.loadItems(), this.loadWarehouses()]);
+    this.initializeTableConfig();
+    this.cdr.detectChanges();
   }
 
-  async loadMovements() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.inventory.movements.findAll.query({});
-      this.movements = result.movements || [];
-    } catch (error) {
-      console.error('Error loading movements:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('INVENTORY.MOVEMENTS.ERROR.LOAD_TITLE'),
-        detail: this.translate.instant('INVENTORY.MOVEMENTS.ERROR.LOAD_MSG'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-arrows-h',
+        title: 'INVENTORY.MOVEMENTS.TITLE',
+        subtitle: 'INVENTORY.MOVEMENTS.SUBTITLE',
+        addButton: {
+          label: 'INVENTORY.MOVEMENTS.NEW_MOVEMENT',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'movementDate',
+          header: 'INVENTORY.MOVEMENTS.TABLE.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'movementNumber',
+          header: 'INVENTORY.MOVEMENTS.TABLE.NUMBER',
+          type: 'text',
+          sortable: true,
+          template: (row: any) => `<span class="font-mono text-sm">${row.movementNumber || '-'}</span>`,
+        },
+        {
+          field: 'movementType',
+          header: 'INVENTORY.MOVEMENTS.TABLE.TYPE',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => value?.toUpperCase() || '',
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              in: 'success',
+              out: 'danger',
+              transfer: 'info',
+              adjustment: 'warn',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'item',
+          header: 'INVENTORY.MOVEMENTS.TABLE.ITEM',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.item?.name || '-',
+        },
+        {
+          field: 'quantity',
+          header: 'INVENTORY.MOVEMENTS.TABLE.QUANTITY',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'warehouse',
+          header: 'INVENTORY.MOVEMENTS.TABLE.WAREHOUSE',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.toWarehouse?.name || row.fromWarehouse?.name || '-',
+        },
+      ],
+      filters: [
+        {
+          field: 'search',
+          type: 'text',
+          label: 'INVENTORY.MOVEMENTS.SEARCH',
+          placeholder: 'INVENTORY.MOVEMENTS.SEARCH_PLACEHOLDER',
+        },
+        {
+          field: 'movementType',
+          type: 'select',
+          label: 'INVENTORY.MOVEMENTS.FORM.TYPE',
+          placeholder: 'INVENTORY.MOVEMENTS.FORM.SELECT_TYPE',
+          options: this.movementTypes.map(mt => ({
+            label: mt.label,
+            value: mt.value,
+          })),
+        },
+        {
+          field: 'itemId',
+          type: 'select',
+          label: 'INVENTORY.MOVEMENTS.FORM.ITEM',
+          placeholder: 'INVENTORY.MOVEMENTS.FORM.SELECT_ITEM',
+          options: this.itemOptions,
+        },
+        {
+          field: 'warehouseId',
+          type: 'select',
+          label: 'INVENTORY.MOVEMENTS.TABLE.WAREHOUSE',
+          placeholder: 'INVENTORY.MOVEMENTS.FORM.SELECT_WAREHOUSE',
+          options: this.warehouseOptions,
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'COMMON.VIEW',
+          handler: (row: any) => this.viewMovement(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {
+            search: params.search || undefined,
+            movementType: params.movementType || undefined,
+            itemId: params.itemId || undefined,
+            warehouseId: params.warehouseId || undefined,
+            page: params.page || 1,
+            limit: params.limit || 20,
+          };
+          const result: any = await this.trpc.client.inventory.movements.findAll.query(queryParams);
+          if (Array.isArray(result)) {
+            return {
+              items: result || [],
+              total: result?.length || 0,
+            };
+          }
+          return {
+            items: result?.movements || result || [],
+            total: result?.pagination?.total || result?.movements?.length || 0,
+          };
+        } catch (error: any) {
+          console.error('Error loading movements:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('INVENTORY.MOVEMENTS.ERROR.LOAD_TITLE'),
+            detail: this.translate.instant('INVENTORY.MOVEMENTS.ERROR.LOAD_MSG'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'INVENTORY.MOVEMENTS.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   async loadItems() {
     try {
       const result = await this.trpc.client.inventory.items.findAll.query({});
-      this.items = result.items || [];
+      this.items = Array.isArray(result) ? result : (result?.items || []);
       this.itemOptions = this.items.map(item => ({
         label: `${item.code} - ${item.name}`,
         value: item.id,
@@ -286,7 +351,7 @@ export class InventoryMovementsComponent implements OnInit {
   async loadWarehouses() {
     try {
       const result = await this.trpc.client.inventory.warehouses.findAll.query();
-      this.warehouses = result || [];
+      this.warehouses = Array.isArray(result) ? result : (result?.items || result || []);
       this.warehouseOptions = this.warehouses.map(wh => ({
         label: wh.name,
         value: wh.id,
@@ -317,7 +382,7 @@ export class InventoryMovementsComponent implements OnInit {
         detail: this.translate.instant('INVENTORY.MOVEMENTS.SUCCESS.CREATED_MSG'),
       });
       this.dialogVisible = false;
-      await this.loadMovements();
+      this.baseTable?.reload();
     } catch (error: any) {
       console.error('Error creating movement:', error);
       this.messageService.add({

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardModule } from 'primeng/card';
@@ -16,6 +16,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { OrganizationService } from '../../../../core/organization/organization.service';
 import { ContextService } from '../../../../core/services/context.service';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-collection-cash-management',
@@ -34,16 +35,12 @@ import { ContextService } from '../../../../core/services/context.service';
     SelectModule,
     ToastModule,
     TranslateModule,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">{{ 'COLLECTION.TITLE' | translate }}</h2>
-      </div>
 
       <p-tabs value="0">
         <p-tablist>
@@ -62,52 +59,7 @@ import { ContextService } from '../../../../core/services/context.service';
               ></p-button>
             </div>
 
-            <p-table [value]="collectors || []" styleClass="p-datatable-sm" [loading]="loadingCollectors">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 100px">{{ 'COLLECTION.CODE' | translate }}</th>
-                  <th>{{ 'COLLECTION.NAME' | translate }}</th>
-                  <th>{{ 'COLLECTION.PHONE' | translate }}</th>
-                  <th>{{ 'COLLECTION.AREA' | translate }}</th>
-                  <th>{{ 'COLLECTION.SUBMISSIONS' | translate }}</th>
-                  <th>{{ 'COLLECTION.STATUS' | translate }}</th>
-                  <th style="width: 150px">{{ 'COLLECTION.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-collector>
-                <tr>
-                  <td class="font-mono text-sm">{{ collector.code }}</td>
-                  <td class="font-semibold">{{ collector.name }}</td>
-                  <td>{{ collector.phone || '-' }}</td>
-                  <td>{{ collector.assignedArea || '-' }}</td>
-                  <td>{{ collector._count?.submissions || 0 }}</td>
-                  <td>
-                    <span
-                      [class]="
-                        'px-2 py-1 rounded text-xs font-semibold ' +
-                        (collector.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800')
-                      "
-                    >
-                      {{ collector.isActive ? ('COLLECTION.ACTIVE' | translate) : ('COLLECTION.INACTIVE' | translate) }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="flex gap-2">
-                      <p-button
-                        icon="pi pi-pencil"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="editCollector(collector)"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-trash"
-                        styleClass="p-button-text p-button-sm p-button-danger"
-                        (click)="deleteCollector(collector)"
-                      ></p-button>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #collectorsTable [config]="collectorsTableConfig"></app-base-table>
           </p-tabpanel>
 
           <!-- Submissions Tab -->
@@ -129,7 +81,7 @@ import { ContextService } from '../../../../core/services/context.service';
                 <p-button
                   [label]="'COLLECTION.FILTER' | translate"
                   icon="pi pi-filter"
-                  (click)="loadSubmissions()"
+                  (click)="submissionsTable?.reload()"
                 ></p-button>
               </div>
               <p-button
@@ -139,7 +91,7 @@ import { ContextService } from '../../../../core/services/context.service';
               ></p-button>
             </div>
 
-            <p-table [value]="submissions || []" styleClass="p-datatable-sm" [loading]="loadingSubmissions">
+            <app-base-table #submissionsTable [config]="submissionsTableConfig"></app-base-table>
               <ng-template pTemplate="header">
                 <tr>
                   <th style="width: 120px">{{ 'COLLECTION.SUBMISSION_NUMBER' | translate }}</th>
@@ -190,7 +142,6 @@ import { ContextService } from '../../../../core/services/context.service';
                   </td>
                 </tr>
               </ng-template>
-            </p-table>
           </p-tabpanel>
 
           <!-- Deposits Tab -->
@@ -212,7 +163,7 @@ import { ContextService } from '../../../../core/services/context.service';
                 <p-button
                   [label]="'COLLECTION.FILTER' | translate"
                   icon="pi pi-filter"
-                  (click)="loadDeposits()"
+                  (click)="depositsTable?.reload()"
                 ></p-button>
               </div>
               <p-button
@@ -222,7 +173,7 @@ import { ContextService } from '../../../../core/services/context.service';
               ></p-button>
             </div>
 
-            <p-table [value]="deposits || []" styleClass="p-datatable-sm" [loading]="loadingDeposits">
+            <app-base-table #depositsTable [config]="depositsTableConfig"></app-base-table>
               <ng-template pTemplate="header">
                 <tr>
                   <th style="width: 100px">{{ 'COLLECTION.DATE' | translate }}</th>
@@ -267,7 +218,6 @@ import { ContextService } from '../../../../core/services/context.service';
                   </td>
                 </tr>
               </ng-template>
-            </p-table>
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
@@ -509,6 +459,10 @@ import { ContextService } from '../../../../core/services/context.service';
   `,
 })
 export class CollectionCashManagementComponent implements OnInit {
+  @ViewChild('collectorsTable') collectorsTable!: BaseTableComponent;
+  @ViewChild('submissionsTable') submissionsTable!: BaseTableComponent;
+  @ViewChild('depositsTable') depositsTable!: BaseTableComponent;
+
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
@@ -535,10 +489,11 @@ export class CollectionCashManagementComponent implements OnInit {
   ];
 
   // Loading states
-  loadingCollectors = false;
-  loadingSubmissions = false;
-  loadingDeposits = false;
   saving = false;
+
+  collectorsTableConfig!: BaseTableConfig;
+  submissionsTableConfig!: BaseTableConfig;
+  depositsTableConfig!: BaseTableConfig;
 
   // Dialogs
   collectorDialog = false;
@@ -584,12 +539,8 @@ export class CollectionCashManagementComponent implements OnInit {
         if (business?.id) {
           this.businessId = business.id;
           this.branchId = this.contextService.getCurrentBranchId();
-          Promise.all([
-            this.loadCollectors(this.businessId!),
-            this.loadSubmissions(this.businessId!),
-            this.loadDeposits(this.businessId!),
-            this.loadBankAccounts(this.businessId!),
-          ]);
+          this.initializeTableConfigs();
+          this.loadBankAccounts(this.businessId!);
         } else {
           this.messageService.add({
             severity: 'error',
@@ -611,80 +562,339 @@ export class CollectionCashManagementComponent implements OnInit {
     this.contextService.context$.subscribe(context => {
       this.branchId = context.branch?.id || null;
       if (this.businessId) {
-        this.loadCollectors(this.businessId);
-        this.loadSubmissions(this.businessId);
+        this.collectorsTable?.reload();
+        this.submissionsTable?.reload();
+        this.submissionsTable?.reload();
       }
     });
   }
 
-  async loadCollectors(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loadingCollectors = true;
-    try {
-      this.collectors = await this.trpc.client.collectionCash.collectors.findAll.query({
-        branchId: this.branchId || undefined,
-      });
-      this.collectorOptions = (this.collectors || []).map((c) => ({
-        label: `${c.code} - ${c.name}`,
-        value: c.id,
-      }));
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loadingCollectors = false;
-      this.cdr.detectChanges();
-    }
-  }
+  initializeTableConfigs() {
+    // Collectors table config
+    this.collectorsTableConfig = {
+      header: {
+        icon: 'pi pi-users',
+        title: 'COLLECTION.COLLECTORS',
+        subtitle: '',
+        addButton: {
+          label: 'COLLECTION.NEW_COLLECTOR',
+          handler: () => this.openCollectorDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'COLLECTION.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'COLLECTION.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'phone',
+          header: 'COLLECTION.PHONE',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'assignedArea',
+          header: 'COLLECTION.AREA',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'submissions',
+          header: 'COLLECTION.SUBMISSIONS',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => (row._count?.submissions || 0).toString(),
+        },
+        {
+          field: 'isActive',
+          header: 'COLLECTION.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => value ? 'success' : 'secondary',
+        },
+      ],
+      filters: [],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COLLECTION.EDIT',
+          handler: (row: any) => this.editCollector(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COLLECTION.DELETE',
+          handler: (row: any) => this.deleteCollector(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.collectionCash.collectors.findAll.query({
+            branchId: this.branchId || undefined,
+            isActive: params.isActive !== undefined ? params.isActive : undefined,
+          });
+          this.collectors = Array.isArray(result) ? result : (result?.items || result || []);
+          this.collectorOptions = (this.collectors || []).map((c) => ({
+            label: `${c.code} - ${c.name}`,
+            value: c.id,
+          }));
+          this.cdr.detectChanges();
+          return {
+            items: this.collectors || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.collectors?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'COLLECTION.NO_COLLECTORS',
+    };
 
-  async loadSubmissions(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loadingSubmissions = true;
-    try {
-      this.submissions = await this.trpc.client.collectionCash.submissions.findAll.query({
-        branchId: this.branchId || undefined,
-        dateFrom: this.submissionDateFrom || undefined,
-        dateTo: this.submissionDateTo || undefined,
-      });
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loadingSubmissions = false;
-      this.cdr.detectChanges();
-    }
-  }
+    // Submissions table config
+    this.submissionsTableConfig = {
+      header: {
+        icon: 'pi pi-file',
+        title: 'COLLECTION.SUBMISSIONS',
+        subtitle: '',
+        addButton: {
+          label: 'COLLECTION.NEW_SUBMISSION',
+          handler: () => this.openSubmissionDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'submissionNumber',
+          header: 'COLLECTION.SUBMISSION_NUMBER',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'submissionDate',
+          header: 'COLLECTION.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'collector',
+          header: 'COLLECTION.COLLECTOR',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.collector?.name || '-',
+        },
+        {
+          field: 'totalAmount',
+          header: 'COLLECTION.AMOUNT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'invoicesCount',
+          header: 'COLLECTION.INVOICES',
+          type: 'number',
+          sortable: false,
+        },
+        {
+          field: 'status',
+          header: 'COLLECTION.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              pending: 'warn',
+              received: 'info',
+              processed: 'success',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'dateFrom',
+          type: 'date',
+          label: 'COLLECTION.DATE_FROM',
+          placeholder: 'COLLECTION.DATE_FROM',
+        },
+        {
+          field: 'dateTo',
+          type: 'date',
+          label: 'COLLECTION.DATE_TO',
+          placeholder: 'COLLECTION.DATE_TO',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'COLLECTION.VIEW',
+          handler: (row: any) => this.viewSubmission(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'COLLECTION.RECEIVE',
+          visible: (row: any) => row.status === 'pending',
+          handler: (row: any) => this.receiveSubmission(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.collectionCash.submissions.findAll.query({
+            branchId: this.branchId || undefined,
+            collectorId: params.collectorId || undefined,
+            status: params.status || undefined,
+            dateFrom: params.dateFrom || undefined,
+            dateTo: params.dateTo || undefined,
+          });
+          this.submissions = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.submissions || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.submissions?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'COLLECTION.NO_SUBMISSIONS',
+    };
 
-  async loadDeposits(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loadingDeposits = true;
-    try {
-      this.deposits = await this.trpc.client.collectionCash.deposits.findAll.query({
-        dateFrom: this.depositDateFrom || undefined,
-        dateTo: this.depositDateTo || undefined,
-      });
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loadingDeposits = false;
-      this.cdr.detectChanges();
-    }
+    // Deposits table config
+    this.depositsTableConfig = {
+      header: {
+        icon: 'pi pi-money-bill',
+        title: 'COLLECTION.DEPOSITS',
+        subtitle: '',
+        addButton: {
+          label: 'COLLECTION.NEW_DEPOSIT',
+          handler: () => this.openDepositDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'depositDate',
+          header: 'COLLECTION.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'bankAccount',
+          header: 'COLLECTION.BANK_ACCOUNT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.bankAccount?.name || '-',
+        },
+        {
+          field: 'amount',
+          header: 'COLLECTION.AMOUNT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'depositSlipNumber',
+          header: 'COLLECTION.SLIP_NUMBER',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'confirmed',
+          header: 'COLLECTION.CONFIRMED',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => value ? 'success' : 'warn',
+        },
+      ],
+      filters: [
+        {
+          field: 'dateFrom',
+          type: 'date',
+          label: 'COLLECTION.DATE_FROM',
+          placeholder: 'COLLECTION.DATE_FROM',
+        },
+        {
+          field: 'dateTo',
+          type: 'date',
+          label: 'COLLECTION.DATE_TO',
+          placeholder: 'COLLECTION.DATE_TO',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'COLLECTION.VIEW',
+          handler: (row: any) => this.viewDeposit(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'COLLECTION.CONFIRM',
+          visible: (row: any) => !row.confirmed,
+          handler: (row: any) => this.confirmDeposit(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.collectionCash.deposits.findAll.query({
+            confirmed: params.confirmed !== undefined ? params.confirmed : undefined,
+            dateFrom: params.dateFrom || undefined,
+            dateTo: params.dateTo || undefined,
+          });
+          this.deposits = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.deposits || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.deposits?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'COLLECTION.NO_DEPOSITS',
+    };
+    this.cdr.detectChanges();
   }
 
   async loadBankAccounts(businessId?: string) {
@@ -776,7 +986,7 @@ export class CollectionCashManagementComponent implements OnInit {
 
       this.collectorDialog = false;
       if (this.businessId) {
-        await this.loadCollectors(this.businessId);
+        this.collectorsTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -802,7 +1012,7 @@ export class CollectionCashManagementComponent implements OnInit {
         detail: this.translate.instant('COLLECTION.COLLECTOR_DELETED'),
       });
       if (this.businessId) {
-        await this.loadCollectors(this.businessId);
+        this.collectorsTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -883,7 +1093,7 @@ export class CollectionCashManagementComponent implements OnInit {
       });
 
       this.submissionDialog = false;
-      await this.loadSubmissions(this.businessId);
+      this.submissionsTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -914,7 +1124,7 @@ export class CollectionCashManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadSubmissions(this.businessId);
+        this.submissionsTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -980,7 +1190,7 @@ export class CollectionCashManagementComponent implements OnInit {
       });
 
       this.depositDialog = false;
-      await this.loadDeposits(this.businessId);
+      this.depositsTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -1011,7 +1221,7 @@ export class CollectionCashManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadDeposits(this.businessId);
+        this.depositsTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({

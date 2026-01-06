@@ -1,22 +1,17 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { Select } from 'primeng/select';
-import { TooltipModule } from 'primeng/tooltip';
-import { TagModule } from 'primeng/tag';
-import { CardModule } from 'primeng/card';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
 import { EquipmentFormComponent } from '../equipment-form/equipment-form.component';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent } from '../../../../shared/components/base-table/base-table.component';
+import { BaseTableConfig } from '../../../../shared/components/base-table/base-table.types';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -27,17 +22,11 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
     ButtonModule,
     DialogModule,
-    InputTextModule,
-    Select,
     FormsModule,
-    TooltipModule,
-    TagModule,
-    CardModule,
     EquipmentFormComponent,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './equipment-list.component.html',
@@ -52,70 +41,137 @@ export class EquipmentListComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
-  equipment: any[] = [];
-  loading = false;
   formDialogVisible = false;
   currentEquipment: any = null;
-  selectedType: string | null = null;
-  selectedStatus: string | null = null;
-  searchTerm = '';
 
-  types: any[] = [];
-  statuses: any[] = [];
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
-    this.initOptions();
-    await this.loadEquipment();
+    this.initTableConfig();
+    this.cdr.detectChanges();
   }
 
-  initOptions() {
-    this.types = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.EQUIPMENT.TYPES.TOOL'), value: 'tool' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.TYPES.VEHICLE'), value: 'vehicle' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.TYPES.DEVICE'), value: 'device' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.TYPES.OTHER'), value: 'other' },
-    ];
-
-    this.statuses = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.EQUIPMENT.STATUS.AVAILABLE'), value: 'available' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.STATUS.IN_USE'), value: 'in_use' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.STATUS.MAINTENANCE'), value: 'maintenance' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.STATUS.DAMAGED'), value: 'damaged' },
-      { label: this.translate.instant('FIELD.EQUIPMENT.STATUS.RETIRED'), value: 'retired' },
-    ];
-  }
-
-  async loadEquipment() {
-    this.loading = true;
-    try {
-      const result = await this.trpc.client.field.equipment.findAll.query({
-        equipmentType: this.selectedType || undefined,
-        status: this.selectedStatus || undefined,
-        searchTerm: this.searchTerm || undefined,
-      });
-      this.equipment = result || [];
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      console.error('Error loading equipment:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('FIELD.EQUIPMENT.ERRORS.LOAD_FAILED'),
-        detail: error.message || 'Unknown error',
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
-  }
-
-  onFilterChange() {
-    this.loadEquipment();
-  }
-
-  onSearch() {
-    this.loadEquipment();
+  initTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-wrench',
+        title: 'FIELD.EQUIPMENT.TITLE',
+        subtitle: 'FIELD.EQUIPMENT.SUBTITLE',
+        addButton: {
+          label: 'FIELD.EQUIPMENT.ADD_NEW',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        { field: 'equipmentCode', header: 'FIELD.EQUIPMENT.TABLE.EQUIPMENT_CODE', type: 'text', sortable: true },
+        { field: 'name', header: 'FIELD.EQUIPMENT.TABLE.NAME', type: 'text', sortable: true },
+        {
+          field: 'equipmentType',
+          header: 'FIELD.EQUIPMENT.TABLE.TYPE',
+          type: 'custom',
+          sortable: true,
+          template: ((translate: TranslateService) => (row: any) => {
+            return translate.instant('FIELD.EQUIPMENT.TYPES.' + row.equipmentType.toUpperCase());
+          })(this.translate),
+        },
+        {
+          field: 'brand',
+          header: 'FIELD.EQUIPMENT.TABLE.BRAND',
+          type: 'text',
+          sortable: false,
+          format: (value: any) => value || '-',
+        },
+        {
+          field: 'status',
+          header: 'FIELD.EQUIPMENT.TABLE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => 'FIELD.EQUIPMENT.STATUS.' + value.toUpperCase(),
+          tagSeverity: (value: any) => this.getStatusSeverity(value),
+        },
+      ],
+      filters: [
+        {
+          field: 'searchTerm',
+          type: 'text',
+          label: 'COMMON.SEARCH',
+          placeholder: 'FIELD.EQUIPMENT.SEARCH_PLACEHOLDER',
+          icon: 'pi pi-search',
+        },
+        {
+          field: 'equipmentType',
+          type: 'select',
+          label: 'FIELD.EQUIPMENT.TABLE.TYPE',
+          placeholder: 'COMMON.ALL',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.EQUIPMENT.TYPES.TOOL', value: 'tool' },
+            { label: 'FIELD.EQUIPMENT.TYPES.VEHICLE', value: 'vehicle' },
+            { label: 'FIELD.EQUIPMENT.TYPES.DEVICE', value: 'device' },
+            { label: 'FIELD.EQUIPMENT.TYPES.OTHER', value: 'other' },
+          ],
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'FIELD.EQUIPMENT.TABLE.STATUS',
+          placeholder: 'COMMON.ALL',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.EQUIPMENT.STATUS.AVAILABLE', value: 'available' },
+            { label: 'FIELD.EQUIPMENT.STATUS.IN_USE', value: 'in_use' },
+            { label: 'FIELD.EQUIPMENT.STATUS.MAINTENANCE', value: 'maintenance' },
+            { label: 'FIELD.EQUIPMENT.STATUS.DAMAGED', value: 'damaged' },
+            { label: 'FIELD.EQUIPMENT.STATUS.RETIRED', value: 'retired' },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'FIELD.EQUIPMENT.ACTIONS.VIEW',
+          handler: (row: any) => this.viewEquipment(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'FIELD.EQUIPMENT.ACTIONS.EDIT',
+          handler: (row: any) => this.editEquipment(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'FIELD.EQUIPMENT.ACTIONS.DELETE',
+          handler: (row: any) => this.deleteEquipment(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        // API returns array, so we need to adapt it
+        const result = await this.trpc.client.field.equipment.findAll.query({
+          equipmentType: params.equipmentType || undefined,
+          status: params.status || undefined,
+          searchTerm: params.searchTerm || undefined,
+        });
+        
+        // Adapt array response to { items, total } format
+        const items = Array.isArray(result) ? result : [];
+        return {
+          items,
+          total: items.length,
+        };
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50],
+      },
+      emptyMessage: 'FIELD.EQUIPMENT.NO_EQUIPMENT',
+    };
   }
 
   openNew() {
@@ -146,7 +202,9 @@ export class EquipmentListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('FIELD.EQUIPMENT.DELETE_SUCCESS'),
           });
-          await this.loadEquipment();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -171,11 +229,12 @@ export class EquipmentListComponent implements OnInit {
 
   onFormSaved() {
     this.formDialogVisible = false;
-    this.loadEquipment();
+    if (this.baseTable) {
+      this.baseTable.reload();
+    }
   }
 
   onFormCancelled() {
     this.formDialogVisible = false;
   }
 }
-

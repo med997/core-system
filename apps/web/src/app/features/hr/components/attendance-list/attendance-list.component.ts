@@ -1,16 +1,15 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -19,73 +18,18 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     TranslateModule,
-    ToastModule,
-    TableModule,
     ButtonModule,
+    ToastModule,
     DialogModule,
     InputTextModule,
     Select,
     FormsModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="attendance-list-container">
-      <div class="header">
-        <h2>{{ 'HR.ATTENDANCE.TITLE' | translate }}</h2>
-        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        <button pButton type="button" icon="pi pi-plus" [label]="'HR.ATTENDANCE.ADD' | translate" (click)="onAdd()"></button>
-      </div>
-
-      <div class="filters">
-        <p-select [options]="employees" optionLabel="firstName" optionValue="id" [placeholder]="'HR.ATTENDANCE.FILTER_EMPLOYEE' | translate" [(ngModel)]="selectedEmployeeId" (onChange)="loadAttendance()"></p-select>
-        <input type="date" pInputText [placeholder]="'HR.ATTENDANCE.START_DATE' | translate" [(ngModel)]="startDate" (ngModelChange)="loadAttendance()">
-        <input type="date" pInputText [placeholder]="'HR.ATTENDANCE.END_DATE' | translate" [(ngModel)]="endDate" (ngModelChange)="loadAttendance()">
-      </div>
-
-      <p-table [value]="attendance" [loading]="loading" [paginator]="true" [rows]="10">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'HR.ATTENDANCE.EMPLOYEE' | translate }}</th>
-            <th>{{ 'HR.ATTENDANCE.DATE' | translate }}</th>
-            <th>{{ 'HR.ATTENDANCE.CHECK_IN' | translate }}</th>
-            <th>{{ 'HR.ATTENDANCE.CHECK_OUT' | translate }}</th>
-            <th>{{ 'HR.ATTENDANCE.WORK_HOURS' | translate }}</th>
-            <th>{{ 'HR.ATTENDANCE.STATUS' | translate }}</th>
-            <th>{{ 'COMMON.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-record>
-          <tr>
-            <td>{{ record.employee ? (record.employee.firstName + ' ' + record.employee.lastName) : '-' }}</td>
-            <td>{{ record.attendanceDate | date }}</td>
-            <td>{{ record.firstPunchIn | date:'short' }}</td>
-            <td>{{ record.lastPunchOut | date:'short' }}</td>
-            <td>{{ (record.actualWorkMinutes / 60) | number:'1.2-2' }} {{ 'HR.ATTENDANCE.HOURS' | translate }}</td>
-            <td>
-              <span [class]="'status-badge status-' + record.status">
-                {{ 'HR.ATTENDANCE.STATUS_' + record.status.toUpperCase() | translate }}
-              </span>
-            </td>
-            <td>
-              <button pButton type="button" icon="pi pi-pencil" (click)="onEdit(record)" class="p-button-text"></button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td [attr.colspan]="7" class="py-12 text-center text-slate-500">
-              <div class="flex flex-col items-center">
-                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
-                  <i class="pi pi-clock text-3xl"></i>
-                </div>
-                <p class="font-medium text-lg text-slate-600">{{ 'HR.ATTENDANCE.NO_DATA' | translate }}</p>
-                <p class="text-sm mt-1">{{ 'HR.ATTENDANCE.NO_DATA_DESC' | translate }}</p>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -215,55 +159,184 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `]
 })
 export class AttendanceListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['hr-attendance'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
 
-  attendance: any[] = [];
   employees: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentAttendance: any = {};
-  selectedEmployeeId: string | null = null;
-  startDate: string | null = null;
-  endDate: string | null = null;
+
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
     await this.loadEmployees();
-    await this.loadAttendance();
+    this.initializeTableConfig();
   }
 
   async loadEmployees() {
     try {
       const result = await this.trpc.client.hr.employees.findAll.query({});
       this.employees = result || [];
+      // Update filter options after employees are loaded
+      if (this.tableConfig) {
+        const employeeFilter = this.tableConfig.filters.find(f => f.field === 'employeeId');
+        if (employeeFilter) {
+          employeeFilter.options = this.employees.map((e: any) => ({
+            label: `${e.firstName} ${e.lastName}`,
+            value: e.id,
+          }));
+        }
+      }
     } catch (error) {
       console.error('Error loading employees:', error);
     }
   }
 
-  async loadAttendance() {
-    try {
-      this.loading = true;
-      const queryParams: any = {};
-      if (this.selectedEmployeeId) queryParams.employeeId = this.selectedEmployeeId;
-      if (this.startDate) queryParams.startDate = this.startDate;
-      if (this.endDate) queryParams.endDate = this.endDate;
-      const result = await this.trpc.client.hr.dailyAttendance.findAll.query(queryParams);
-      this.attendance = result || [];
-    } catch (error) {
-      console.error('Error loading attendance:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('HR.ATTENDANCE.ERROR_LOADING'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-clock',
+        title: 'HR.ATTENDANCE.TITLE',
+        subtitle: 'HR.ATTENDANCE.SUBTITLE',
+        addButton: {
+          label: 'HR.ATTENDANCE.ADD',
+          handler: () => this.onAdd(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'employee',
+          header: 'HR.ATTENDANCE.EMPLOYEE',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.employee ? `${row.employee.firstName} ${row.employee.lastName}` : '-',
+        },
+        {
+          field: 'attendanceDate',
+          header: 'HR.ATTENDANCE.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'firstPunchIn',
+          header: 'HR.ATTENDANCE.CHECK_IN',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.firstPunchIn ? new Date(row.firstPunchIn).toLocaleTimeString() : '-',
+        },
+        {
+          field: 'lastPunchOut',
+          header: 'HR.ATTENDANCE.CHECK_OUT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.lastPunchOut ? new Date(row.lastPunchOut).toLocaleTimeString() : '-',
+        },
+        {
+          field: 'workHours',
+          header: 'HR.ATTENDANCE.WORK_HOURS',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            const hours = row.actualWorkMinutes ? (row.actualWorkMinutes / 60).toFixed(2) : '0.00';
+            return `${hours} ${this.translate.instant('HR.ATTENDANCE.HOURS')}`;
+          },
+        },
+        {
+          field: 'status',
+          header: 'HR.ATTENDANCE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => {
+            const map: Record<string, string> = {
+              present: 'HR.ATTENDANCE.STATUS_PRESENT',
+              absent: 'HR.ATTENDANCE.STATUS_ABSENT',
+              late: 'HR.ATTENDANCE.STATUS_LATE',
+            };
+            return map[value] || value;
+          },
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              present: 'success',
+              absent: 'danger',
+              late: 'warn',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'employeeId',
+          type: 'select',
+          label: 'HR.ATTENDANCE.FILTER_EMPLOYEE',
+          placeholder: 'HR.ATTENDANCE.FILTER_EMPLOYEE',
+          options: this.employees.map((e: any) => ({
+            label: `${e.firstName} ${e.lastName}`,
+            value: e.id,
+          })),
+        },
+        {
+          field: 'startDate',
+          type: 'date',
+          label: 'HR.ATTENDANCE.START_DATE',
+          placeholder: 'HR.ATTENDANCE.START_DATE',
+        },
+        {
+          field: 'endDate',
+          type: 'date',
+          label: 'HR.ATTENDANCE.END_DATE',
+          placeholder: 'HR.ATTENDANCE.END_DATE',
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.onEdit(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {};
+          if (params.employeeId) {
+            queryParams.employeeId = params.employeeId;
+          }
+          if (params.startDate) {
+            queryParams.startDate = params.startDate;
+          }
+          if (params.endDate) {
+            queryParams.endDate = params.endDate;
+          }
+          const result = await this.trpc.client.hr.dailyAttendance.findAll.query(queryParams);
+          return {
+            items: result || [],
+            total: result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading attendance:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('HR.ATTENDANCE.ERROR_LOADING'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50, 100],
+      },
+      emptyMessage: 'HR.ATTENDANCE.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   onAdd() {
@@ -355,8 +428,7 @@ export class AttendanceListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadAttendance();
-      this.cdr.detectChanges();
+      this.baseTable?.reload();
     } catch (error: any) {
       console.error('Error saving attendance:', error);
       this.messageService.add({

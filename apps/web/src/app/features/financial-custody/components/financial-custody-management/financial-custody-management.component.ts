@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardModule } from 'primeng/card';
@@ -18,6 +18,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { OrganizationService } from '../../../../core/organization/organization.service';
 import { ContextService } from '../../../../core/services/context.service';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-financial-custody-management',
@@ -38,21 +39,12 @@ import { ContextService } from '../../../../core/services/context.service';
     FileUploadModule,
     ToastModule,
     TranslateModule,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">{{ 'CUSTODY.TITLE' | translate }}</h2>
-        <p-button
-          [label]="'CUSTODY.NEW_CUSTODY' | translate"
-          icon="pi pi-plus"
-          (click)="openCustodyDialog()"
-        ></p-button>
-      </div>
 
       <p-tabs value="0">
         <p-tablist>
@@ -68,113 +60,32 @@ import { ContextService } from '../../../../core/services/context.service';
                 [(ngModel)]="selectedStatus"
                 [placeholder]="'CUSTODY.FILTER_BY_STATUS' | translate"
                 [showClear]="true"
-                (selectionChange)="loadCustodies()"
+                (selectionChange)="allCustodiesTable?.reload()"
               ></p-select>
               <p-select
                 [options]="typeOptions"
                 [(ngModel)]="selectedType"
                 [placeholder]="'CUSTODY.FILTER_BY_TYPE' | translate"
                 [showClear]="true"
-                (selectionChange)="loadCustodies()"
+                (selectionChange)="allCustodiesTable?.reload()"
               ></p-select>
               <p-datepicker
                 [(ngModel)]="dateFrom"
                 [showIcon]="true"
                 dateFormat="yy-mm-dd"
                 [placeholder]="'CUSTODY.DATE_FROM' | translate"
-                (dateChange)="loadCustodies()"
+                (dateChange)="allCustodiesTable?.reload()"
               ></p-datepicker>
               <p-datepicker
                 [(ngModel)]="dateTo"
                 [showIcon]="true"
                 dateFormat="yy-mm-dd"
                 [placeholder]="'CUSTODY.DATE_TO' | translate"
-                (dateChange)="loadCustodies()"
+                (dateChange)="allCustodiesTable?.reload()"
               ></p-datepicker>
             </div>
 
-            <p-table [value]="custodies || []" styleClass="p-datatable-sm" [loading]="loading">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 120px">{{ 'CUSTODY.NUMBER' | translate }}</th>
-                  <th style="width: 100px">{{ 'CUSTODY.DATE' | translate }}</th>
-                  <th>{{ 'CUSTODY.EMPLOYEE' | translate }}</th>
-                  <th style="width: 120px">{{ 'CUSTODY.TYPE' | translate }}</th>
-                  <th class="text-right" style="width: 120px">{{ 'CUSTODY.AMOUNT' | translate }}</th>
-                  <th class="text-right" style="width: 120px">{{ 'CUSTODY.SPENT' | translate }}</th>
-                  <th class="text-right" style="width: 120px">{{ 'CUSTODY.RETURNED' | translate }}</th>
-                  <th style="width: 100px">{{ 'CUSTODY.STATUS' | translate }}</th>
-                  <th style="width: 150px">{{ 'CUSTODY.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-custody>
-                <tr>
-                  <td class="font-mono text-sm">{{ custody.custodyNumber }}</td>
-                  <td>{{ custody.requestDate | date: 'shortDate' }}</td>
-                  <td class="font-semibold">{{ custody.employeeName }}</td>
-                  <td>
-                    <span class="px-2 py-1 rounded text-xs font-semibold bg-blue-100 text-blue-800">
-                      {{ 'CUSTODY.TYPE_VALUES.' + custody.custodyType.toUpperCase() | translate }}
-                    </span>
-                  </td>
-                  <td class="text-right font-mono font-semibold">
-                    {{ (custody.approvedAmount || custody.requestedAmount) | number: '1.2-2' }}
-                  </td>
-                  <td class="text-right font-mono">{{ custody.spentAmount | number: '1.2-2' }}</td>
-                  <td class="text-right font-mono">{{ custody.returnedAmount | number: '1.2-2' }}</td>
-                  <td>
-                    <span
-                      [class]="
-                        'px-2 py-1 rounded text-xs font-semibold ' +
-                        (custody.status === 'pending'
-                          ? 'bg-yellow-100 text-yellow-800'
-                          : custody.status === 'approved'
-                          ? 'bg-blue-100 text-blue-800'
-                          : custody.status === 'issued'
-                          ? 'bg-purple-100 text-purple-800'
-                          : custody.status === 'settled'
-                          ? 'bg-green-100 text-green-800'
-                          : custody.status === 'rejected'
-                          ? 'bg-red-100 text-red-800'
-                          : 'bg-gray-100 text-gray-800')
-                      "
-                    >
-                      {{ 'CUSTODY.STATUS_VALUES.' + custody.status.toUpperCase() | translate }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="flex gap-2">
-                      <p-button
-                        icon="pi pi-eye"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="viewCustody(custody)"
-                      ></p-button>
-                      <p-button
-                        *ngIf="custody.status === 'pending'"
-                        icon="pi pi-check"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="approveCustody(custody)"
-                        [title]="'CUSTODY.APPROVE' | translate"
-                      ></p-button>
-                      <p-button
-                        *ngIf="custody.status === 'approved'"
-                        icon="pi pi-money-bill"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="issueCustody(custody)"
-                        [title]="'CUSTODY.ISSUE' | translate"
-                      ></p-button>
-                      <p-button
-                        *ngIf="custody.status === 'issued'"
-                        icon="pi pi-check-circle"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="openSettlementDialog(custody)"
-                        [title]="'CUSTODY.SETTLE' | translate"
-                      ></p-button>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #allCustodiesTable [config]="allCustodiesTableConfig"></app-base-table>
           </p-tabpanel>
 
           <!-- Open Custodies Tab -->
@@ -183,60 +94,18 @@ import { ContextService } from '../../../../core/services/context.service';
               <p-button
                 [label]="'CUSTODY.SHOW_OVERDUE' | translate"
                 icon="pi pi-exclamation-triangle"
-                (click)="loadOpenCustodies(true)"
+                (click)="showOverdue = true; openCustodiesTable?.reload()"
                 [outlined]="!showOverdue"
               ></p-button>
               <p-button
                 [label]="'CUSTODY.SHOW_ALL' | translate"
                 icon="pi pi-list"
-                (click)="loadOpenCustodies(false)"
+                (click)="showOverdue = false; openCustodiesTable?.reload()"
                 [outlined]="showOverdue"
               ></p-button>
             </div>
 
-            <p-table [value]="openCustodies || []" styleClass="p-datatable-sm" [loading]="loadingOpen">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 120px">{{ 'CUSTODY.NUMBER' | translate }}</th>
-                  <th>{{ 'CUSTODY.EMPLOYEE' | translate }}</th>
-                  <th style="width: 120px">{{ 'CUSTODY.TYPE' | translate }}</th>
-                  <th class="text-right" style="width: 120px">{{ 'CUSTODY.AMOUNT' | translate }}</th>
-                  <th style="width: 120px">{{ 'CUSTODY.ISSUE_DATE' | translate }}</th>
-                  <th style="width: 120px">{{ 'CUSTODY.EXPECTED_SETTLEMENT' | translate }}</th>
-                  <th style="width: 100px">{{ 'CUSTODY.DAYS_OUTSTANDING' | translate }}</th>
-                  <th style="width: 150px">{{ 'CUSTODY.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-custody>
-                <tr [class.bg-red-50]="isOverdue(custody)">
-                  <td class="font-mono text-sm">{{ custody.custodyNumber }}</td>
-                  <td class="font-semibold">{{ custody.employeeName }}</td>
-                  <td>
-                    <span class="px-2 py-1 rounded text-xs font-semibold bg-blue-100 text-blue-800">
-                      {{ 'CUSTODY.TYPE_VALUES.' + custody.custodyType.toUpperCase() | translate }}
-                    </span>
-                  </td>
-                  <td class="text-right font-mono font-semibold">
-                    {{ (custody.approvedAmount || custody.requestedAmount) | number: '1.2-2' }}
-                  </td>
-                  <td>{{ custody.issueDate | date: 'shortDate' }}</td>
-                  <td [class.text-red-600]="isOverdue(custody)" [class.font-bold]="isOverdue(custody)">
-                    {{ custody.expectedSettlementDate | date: 'shortDate' }}
-                  </td>
-                  <td [class.text-red-600]="isOverdue(custody)" [class.font-bold]="isOverdue(custody)">
-                    {{ getDaysOutstanding(custody) }}
-                  </td>
-                  <td>
-                    <p-button
-                      icon="pi pi-check-circle"
-                      styleClass="p-button-text p-button-sm"
-                      (click)="openSettlementDialog(custody)"
-                      [title]="'CUSTODY.SETTLE' | translate"
-                    ></p-button>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #openCustodiesTable [config]="openCustodiesTableConfig"></app-base-table>
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
@@ -575,6 +444,9 @@ import { ContextService } from '../../../../core/services/context.service';
   `,
 })
 export class FinancialCustodyManagementComponent implements OnInit {
+  @ViewChild('allCustodiesTable') allCustodiesTable!: BaseTableComponent;
+  @ViewChild('openCustodiesTable') openCustodiesTable!: BaseTableComponent;
+
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
@@ -584,6 +456,10 @@ export class FinancialCustodyManagementComponent implements OnInit {
   custodies: any[] | null = null;
   openCustodies: any[] | null = null;
   selectedCustody: any = null;
+  
+  // Table configs
+  allCustodiesTableConfig!: BaseTableConfig;
+  openCustodiesTableConfig!: BaseTableConfig;
 
   // Filters
   selectedStatus: string = '';
@@ -691,7 +567,7 @@ export class FinancialCustodyManagementComponent implements OnInit {
         if (business?.id) {
           this.businessId = business.id;
           this.branchId = this.contextService.getCurrentBranchId();
-          Promise.all([this.loadCustodies(this.businessId!), this.loadOpenCustodies(false, this.businessId!)]);
+          this.initializeTableConfigs();
         } else {
           this.messageService.add({
             severity: 'error',
@@ -713,56 +589,294 @@ export class FinancialCustodyManagementComponent implements OnInit {
     this.contextService.context$.subscribe(context => {
       this.branchId = context.branch?.id || null;
       if (this.businessId) {
-        this.loadCustodies(this.businessId);
+        this.allCustodiesTable?.reload();
       }
     });
   }
 
-  async loadCustodies(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loading = true;
-    try {
-      this.custodies = await this.trpc.client.financialCustody.findAll.query({
-        branchId: this.branchId || undefined,
-        status: this.selectedStatus || undefined,
-        custodyType: this.selectedType || undefined,
-        dateFrom: this.dateFrom || undefined,
-        dateTo: this.dateTo || undefined,
-      });
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
-  }
+  initializeTableConfigs() {
+    // All Custodies table config
+    this.allCustodiesTableConfig = {
+      header: {
+        icon: 'pi pi-wallet',
+        title: 'CUSTODY.ALL_CUSTODIES',
+        subtitle: '',
+        addButton: {
+          label: 'CUSTODY.NEW_CUSTODY',
+          handler: () => this.openCustodyDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'custodyNumber',
+          header: 'CUSTODY.NUMBER',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'requestDate',
+          header: 'CUSTODY.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'employeeName',
+          header: 'CUSTODY.EMPLOYEE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'custodyType',
+          header: 'CUSTODY.TYPE',
+          type: 'tag',
+          sortable: false,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              cash: 'info',
+              invoice: 'warn',
+              receipt: 'success',
+              ticket: 'info',
+              hotel_bill: 'warn',
+              fuel_receipt: 'success',
+              other: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'approvedAmount',
+          header: 'CUSTODY.AMOUNT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'spentAmount',
+          header: 'CUSTODY.SPENT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'returnedAmount',
+          header: 'CUSTODY.RETURNED',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'status',
+          header: 'CUSTODY.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              pending: 'warn',
+              approved: 'info',
+              issued: 'info',
+              settled: 'success',
+              rejected: 'danger',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'status',
+          type: 'select',
+          label: 'CUSTODY.STATUS',
+          placeholder: 'CUSTODY.FILTER_BY_STATUS',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+        {
+          field: 'custodyType',
+          type: 'select',
+          label: 'CUSTODY.TYPE',
+          placeholder: 'CUSTODY.FILTER_BY_TYPE',
+          options: this.typeOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+        {
+          field: 'dateFrom',
+          type: 'date',
+          label: 'CUSTODY.DATE_FROM',
+          placeholder: 'CUSTODY.DATE_FROM',
+        },
+        {
+          field: 'dateTo',
+          type: 'date',
+          label: 'CUSTODY.DATE_TO',
+          placeholder: 'CUSTODY.DATE_TO',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'CUSTODY.VIEW',
+          handler: (row: any) => this.viewCustody(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'CUSTODY.APPROVE',
+          visible: (row: any) => row.status === 'pending',
+          handler: (row: any) => this.approveCustody(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-money-bill',
+          severity: 'info',
+          tooltip: 'CUSTODY.ISSUE',
+          visible: (row: any) => row.status === 'approved',
+          handler: (row: any) => this.issueCustody(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check-circle',
+          severity: 'success',
+          tooltip: 'CUSTODY.SETTLE',
+          visible: (row: any) => row.status === 'issued',
+          handler: (row: any) => this.openSettlementDialog(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.financialCustody.findAll.query({
+            branchId: this.branchId || undefined,
+            status: params.status || undefined,
+            custodyType: params.custodyType || undefined,
+            dateFrom: params.dateFrom || undefined,
+            dateTo: params.dateTo || undefined,
+          });
+          this.custodies = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.custodies || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.custodies?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'CUSTODY.NO_CUSTODIES',
+    };
 
-  async loadOpenCustodies(overdue: boolean, businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loadingOpen = true;
-    this.showOverdue = overdue;
-    try {
-      this.openCustodies = await this.trpc.client.financialCustody.getOpen.query({
-        overdue,
-      });
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loadingOpen = false;
-      this.cdr.detectChanges();
-    }
+    // Open Custodies table config
+    this.openCustodiesTableConfig = {
+      header: {
+        icon: 'pi pi-clock',
+        title: 'CUSTODY.OPEN_CUSTODIES',
+        subtitle: '',
+      },
+      columns: [
+        {
+          field: 'custodyNumber',
+          header: 'CUSTODY.NUMBER',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'employeeName',
+          header: 'CUSTODY.EMPLOYEE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'custodyType',
+          header: 'CUSTODY.TYPE',
+          type: 'tag',
+          sortable: false,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              cash: 'info',
+              invoice: 'warn',
+              receipt: 'success',
+              ticket: 'info',
+              hotel_bill: 'warn',
+              fuel_receipt: 'success',
+              other: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'approvedAmount',
+          header: 'CUSTODY.AMOUNT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'issueDate',
+          header: 'CUSTODY.ISSUE_DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'expectedSettlementDate',
+          header: 'CUSTODY.EXPECTED_SETTLEMENT',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'daysOutstanding',
+          header: 'CUSTODY.DAYS_OUTSTANDING',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => this.getDaysOutstanding(row).toString(),
+        },
+      ],
+      filters: [],
+      actions: [
+        {
+          type: 'custom',
+          icon: 'pi pi-check-circle',
+          severity: 'success',
+          tooltip: 'CUSTODY.SETTLE',
+          handler: (row: any) => this.openSettlementDialog(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.financialCustody.getOpen.query({
+            overdue: this.showOverdue,
+          });
+          this.openCustodies = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.openCustodies || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.openCustodies?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'CUSTODY.NO_OPEN_CUSTODIES',
+    };
+    this.cdr.detectChanges();
   }
 
   openCustodyDialog() {
@@ -823,7 +937,7 @@ export class FinancialCustodyManagementComponent implements OnInit {
 
       this.custodyDialog = false;
       if (this.businessId) {
-        await this.loadCustodies(this.businessId);
+        this.allCustodiesTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -855,7 +969,7 @@ export class FinancialCustodyManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadCustodies(this.businessId);
+        this.allCustodiesTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -886,7 +1000,7 @@ export class FinancialCustodyManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadCustodies(this.businessId);
+        this.allCustodiesTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -989,7 +1103,8 @@ export class FinancialCustodyManagementComponent implements OnInit {
       this.settlementDialog = false;
       // businessId already defined in component
       if (this.businessId) {
-        await Promise.all([this.loadCustodies(this.businessId), this.loadOpenCustodies(this.showOverdue, this.businessId)]);
+        this.allCustodiesTable?.reload();
+        this.openCustodiesTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({

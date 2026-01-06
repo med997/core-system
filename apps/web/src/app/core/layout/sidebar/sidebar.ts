@@ -298,11 +298,74 @@ import { MessageService } from 'primeng/api';
                 <span class="text-sm">{{ 'SIDEBAR.SUBSIDIES' | translate }}</span>
             </a>
 
+            <a routerLink="/billing/billing-cycles" routerLinkActive="bg-primary-50 text-primary-700 border-s-4 border-primary-600 font-bold"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-surface-600 hover:bg-surface-50 hover:text-surface-900 transition-all group border-s-4 border-transparent">
+                <i class="pi pi-calendar text-lg"></i>
+                <span class="text-sm">{{ 'SIDEBAR.BILLING_CYCLES' | translate }}</span>
+            </a>
+
             <a routerLink="/billing/invoices" routerLinkActive="bg-primary-50 text-primary-700 border-s-4 border-primary-600 font-bold"
                class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-surface-600 hover:bg-surface-50 hover:text-surface-900 transition-all group border-s-4 border-transparent">
                 <i class="pi pi-receipt text-lg"></i>
                 <span class="text-sm">{{ 'SIDEBAR.INVOICES' | translate }}</span>
             </a>
+
+            <a routerLink="/billing/payments" routerLinkActive="bg-primary-50 text-primary-700 border-s-4 border-primary-600 font-bold"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-surface-600 hover:bg-surface-50 hover:text-surface-900 transition-all group border-s-4 border-transparent">
+                <i class="pi pi-wallet text-lg"></i>
+                <span class="text-sm">{{ 'SIDEBAR.PAYMENTS' | translate }}</span>
+            </a>
+
+            <a routerLink="/billing/debts" routerLinkActive="bg-primary-50 text-primary-700 border-s-4 border-primary-600 font-bold"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-surface-600 hover:bg-surface-50 hover:text-surface-900 transition-all group border-s-4 border-transparent">
+                <i class="pi pi-exclamation-triangle text-lg"></i>
+                <span class="text-sm">{{ 'SIDEBAR.DEBTS' | translate }}</span>
+            </a>
+
+            <a routerLink="/billing/disconnections" routerLinkActive="bg-primary-50 text-primary-700 border-s-4 border-primary-600 font-bold"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-surface-600 hover:bg-surface-50 hover:text-surface-900 transition-all group border-s-4 border-transparent">
+                <i class="pi pi-ban text-lg"></i>
+                <span class="text-sm">{{ 'SIDEBAR.DISCONNECTIONS' | translate }}</span>
+            </a>
+
+            <a routerLink="/billing/pos" routerLinkActive="bg-primary-50 text-primary-700 border-s-4 border-primary-600 font-bold"
+               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-surface-600 hover:bg-surface-50 hover:text-surface-900 transition-all group border-s-4 border-transparent">
+                <i class="pi pi-shopping-cart text-lg"></i>
+                <span class="text-sm">{{ 'SIDEBAR.POS' | translate }}</span>
+            </a>
+
+            <div class="ms-6 space-y-1 border-s-2 border-surface-200 ps-3 mt-2">
+                <h4 class="px-2 py-1 text-xs font-semibold text-surface-400 uppercase">{{ 'SIDEBAR.BILLING_MANAGEMENT' | translate }}</h4>
+                <a routerLink="/billing/meter-readings" routerLinkActive="bg-primary-50 text-primary-700 font-semibold"
+                   class="flex items-center gap-2 px-2 py-1.5 rounded text-xs text-surface-500 hover:bg-surface-50 hover:text-surface-900 transition-all">
+                    <i class="pi pi-chart-line text-xs"></i>
+                    <span>{{ 'SIDEBAR.METER_READINGS' | translate }}</span>
+                </a>
+                <a routerLink="/billing/tariffs" routerLinkActive="bg-primary-50 text-primary-700 font-semibold"
+                   class="flex items-center gap-2 px-2 py-1.5 rounded text-xs text-surface-500 hover:bg-surface-50 hover:text-surface-900 transition-all">
+                    <i class="pi pi-tag text-xs"></i>
+                    <span>{{ 'SIDEBAR.TARIFFS' | translate }}</span>
+                </a>
+                <a routerLink="/billing/recurring-billing" routerLinkActive="bg-primary-50 text-primary-700 font-semibold"
+                   class="flex items-center gap-2 px-2 py-1.5 rounded text-xs text-surface-500 hover:bg-surface-50 hover:text-surface-900 transition-all">
+                    <i class="pi pi-refresh text-xs"></i>
+                    <span>{{ 'SIDEBAR.RECURRING_BILLING' | translate }}</span>
+                </a>
+            </div>
+
+            <div class="ms-6 space-y-1 border-s-2 border-surface-200 ps-3 mt-2">
+                <h4 class="px-2 py-1 text-xs font-semibold text-surface-400 uppercase">{{ 'SIDEBAR.BILLING_REPORTS' | translate }}</h4>
+                <a routerLink="/billing/reports" routerLinkActive="bg-primary-50 text-primary-700 font-semibold"
+                   class="flex items-center gap-2 px-2 py-1.5 rounded text-xs text-surface-500 hover:bg-surface-50 hover:text-surface-900 transition-all">
+                    <i class="pi pi-chart-bar text-xs"></i>
+                    <span>{{ 'SIDEBAR.BILLING_REPORTS' | translate }}</span>
+                </a>
+                <a routerLink="/billing/ar-aging" routerLinkActive="bg-primary-50 text-primary-700 font-semibold"
+                   class="flex items-center gap-2 px-2 py-1.5 rounded text-xs text-surface-500 hover:bg-surface-50 hover:text-surface-900 transition-all">
+                    <i class="pi pi-clock text-xs"></i>
+                    <span>{{ 'SIDEBAR.AR_AGING' | translate }}</span>
+                </a>
+            </div>
         </div>
 
         <!-- Financials Group -->

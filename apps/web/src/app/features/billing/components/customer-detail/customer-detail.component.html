@@ -72,9 +72,15 @@
     </div>
 
     <!-- Tabs -->
-    <p-tabView [(activeIndex)]="activeTab" [styleClass]="'custom-tabview'">
-      <!-- Info Tab -->
-      <p-tabPanel [header]="'BILLING.INFO' | translate">
+    <p-tabs [(value)]="activeTab">
+      <p-tablist>
+        <p-tab value="0">{{ 'BILLING.INFO' | translate }}</p-tab>
+        <p-tab value="1">{{ 'BILLING.INVOICES' | translate }}</p-tab>
+        <p-tab value="2">{{ 'BILLING.PAYMENTS' | translate }}</p-tab>
+        <p-tab value="3">{{ 'BILLING.COMPONENTS' | translate }}</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="0">
         <div class="p-6 space-y-6">
           <div>
             <h3 class="text-lg font-semibold text-gray-900 mb-4">{{ 'BILLING.CONTACT_INFO' | translate }}</h3>
@@ -116,10 +122,8 @@
             </div>
           </div>
         </div>
-      </p-tabPanel>
-
-      <!-- Invoices Tab -->
-      <p-tabPanel [header]="'BILLING.INVOICES' | translate">
+        </p-tabpanel>
+        <p-tabpanel value="1">
         <div class="p-6">
           <p-table [value]="invoices" [loading]="loading" [paginator]="true" [rows]="10">
             <ng-template pTemplate="header">
@@ -155,10 +159,8 @@
             </ng-template>
           </p-table>
         </div>
-      </p-tabPanel>
-
-      <!-- Payments Tab -->
-      <p-tabPanel [header]="'BILLING.PAYMENTS' | translate">
+        </p-tabpanel>
+        <p-tabpanel value="2">
         <div class="p-6">
           <p-table [value]="payments" [loading]="loading" [paginator]="true" [rows]="10">
             <ng-template pTemplate="header">
@@ -189,10 +191,8 @@
             </ng-template>
           </p-table>
         </div>
-      </p-tabPanel>
-
-      <!-- Components Tab -->
-      <p-tabPanel [header]="'BILLING.COMPONENTS' | translate">
+        </p-tabpanel>
+        <p-tabpanel value="3">
         <div class="p-6">
           <p-table [value]="components" [loading]="loading">
             <ng-template pTemplate="header">
@@ -215,8 +215,9 @@
             </ng-template>
           </p-table>
         </div>
-      </p-tabPanel>
-    </p-tabView>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
   </div>
 
   <p-toast></p-toast>

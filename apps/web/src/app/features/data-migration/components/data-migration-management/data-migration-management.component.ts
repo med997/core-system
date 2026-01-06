@@ -1,9 +1,8 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -17,6 +16,7 @@ import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { OrganizationService } from '../../../../core/organization/organization.service';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-data-migration-management',
@@ -26,7 +26,6 @@ import { OrganizationService } from '../../../../core/organization/organization.
     FormsModule,
     CardModule,
     ButtonModule,
-    TableModule,
     TabsModule,
     DialogModule,
     InputTextModule,
@@ -37,21 +36,12 @@ import { OrganizationService } from '../../../../core/organization/organization.
     FileUploadModule,
     ToastModule,
     TranslateModule,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">{{ 'DATA_MIGRATION.TITLE' | translate }}</h2>
-        <p-button
-          [label]="'DATA_MIGRATION.NEW_PROJECT' | translate"
-          icon="pi pi-plus"
-          (click)="openProjectDialog()"
-        ></p-button>
-      </div>
 
       <p-tabs value="0">
         <p-tablist>
@@ -67,11 +57,11 @@ import { OrganizationService } from '../../../../core/organization/organization.
                 [(ngModel)]="selectedStatus"
                 [placeholder]="'DATA_MIGRATION.FILTER_BY_STATUS' | translate"
                 [showClear]="true"
-                (selectionChange)="loadProjects()"
+                (selectionChange)="projectsTable?.reload()"
               ></p-select>
             </div>
 
-            <p-table [value]="projects" styleClass="p-datatable-sm" [loading]="loading">
+            <app-base-table #projectsTable [config]="projectsTableConfig"></app-base-table>
               <ng-template pTemplate="header">
                 <tr>
                   <th style="width: 120px">{{ 'DATA_MIGRATION.CODE' | translate }}</th>
@@ -132,7 +122,6 @@ import { OrganizationService } from '../../../../core/organization/organization.
                   </td>
                 </tr>
               </ng-template>
-            </p-table>
           </p-tabpanel>
 
           <!-- Import Jobs Tab -->
@@ -145,18 +134,18 @@ import { OrganizationService } from '../../../../core/organization/organization.
                 optionLabel="projectName"
                 optionValue="id"
                 [showClear]="true"
-                (selectionChange)="loadImportJobs()"
+                (selectionChange)="onImportJobsFilterChange()"
               ></p-select>
               <p-select
                 [options]="statusOptions"
                 [(ngModel)]="selectedJobStatus"
                 [placeholder]="'DATA_MIGRATION.FILTER_BY_STATUS' | translate"
                 [showClear]="true"
-                (selectionChange)="loadImportJobs()"
+                (selectionChange)="onImportJobsFilterChange()"
               ></p-select>
             </div>
 
-            <p-table [value]="importJobs" styleClass="p-datatable-sm" [loading]="loadingJobs">
+            <app-base-table #importJobsTable [config]="importJobsTableConfig"></app-base-table>
               <ng-template pTemplate="header">
                 <tr>
                   <th>{{ 'DATA_MIGRATION.JOB_NAME' | translate }}</th>
@@ -214,7 +203,6 @@ import { OrganizationService } from '../../../../core/organization/organization.
                   </td>
                 </tr>
               </ng-template>
-            </p-table>
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
@@ -284,9 +272,13 @@ import { OrganizationService } from '../../../../core/organization/organization.
   `,
 })
 export class DataMigrationManagementComponent implements OnInit {
+  @ViewChild('projectsTable') projectsTable!: BaseTableComponent;
+  @ViewChild('importJobsTable') importJobsTable!: BaseTableComponent;
+
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
+  private cdr = inject(ChangeDetectorRef);
 
   // Data
   projects: any[] = [];
@@ -299,9 +291,10 @@ export class DataMigrationManagementComponent implements OnInit {
   selectedJobStatus: string = '';
 
   // Loading states
-  loading = false;
-  loadingJobs = false;
   saving = false;
+
+  projectsTableConfig!: BaseTableConfig;
+  importJobsTableConfig!: BaseTableConfig;
 
   // Dialogs
   projectDialog = false;
@@ -337,7 +330,7 @@ export class DataMigrationManagementComponent implements OnInit {
       next: (business) => {
         if (business?.id) {
           this.businessId = business.id;
-          Promise.all([this.loadProjects(this.businessId!), this.loadImportJobs(this.businessId!)]);
+          this.initializeTableConfigs();
         } else {
           this.messageService.add({
             severity: 'error',
@@ -356,43 +349,262 @@ export class DataMigrationManagementComponent implements OnInit {
     });
   }
 
-  async loadProjects(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loading = true;
+  initializeTableConfigs() {
+    // Projects table config
+    this.projectsTableConfig = {
+      header: {
+        icon: 'pi pi-database',
+        title: 'DATA_MIGRATION.PROJECTS',
+        subtitle: '',
+        addButton: {
+          label: 'DATA_MIGRATION.NEW_PROJECT',
+          handler: () => this.openProjectDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'projectCode',
+          header: 'DATA_MIGRATION.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'projectName',
+          header: 'DATA_MIGRATION.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'sourceSystem',
+          header: 'DATA_MIGRATION.SOURCE',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'status',
+          header: 'DATA_MIGRATION.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              completed: 'success',
+              in_progress: 'info',
+              failed: 'danger',
+              pending: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'progress',
+          header: 'DATA_MIGRATION.PROGRESS',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            if (row.totalRecords > 0) {
+              const percent = (row.migratedRecords / row.totalRecords) * 100;
+              return `${row.migratedRecords}/${row.totalRecords} (${percent.toFixed(0)}%)`;
+            }
+            return '-';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'status',
+          type: 'select',
+          label: 'DATA_MIGRATION.STATUS',
+          placeholder: 'DATA_MIGRATION.FILTER_BY_STATUS',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'DATA_MIGRATION.VIEW',
+          handler: (row: any) => this.viewProject(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'DATA_MIGRATION.EDIT',
+          handler: (row: any) => this.editProject(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.dataMigration.projectsFindAll.query({
+            status: params.status || undefined,
+          });
+          this.projects = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.projects,
+            total: Array.isArray(result) ? result.length : (result?.total || this.projects.length),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'DATA_MIGRATION.NO_PROJECTS',
+    };
+
+    // Import Jobs table config
+    this.importJobsTableConfig = {
+      header: {
+        icon: 'pi pi-upload',
+        title: 'DATA_MIGRATION.IMPORT_JOBS',
+        subtitle: '',
+      },
+      columns: [
+        {
+          field: 'jobName',
+          header: 'DATA_MIGRATION.JOB_NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'jobType',
+          header: 'DATA_MIGRATION.TYPE',
+          type: 'tag',
+          sortable: false,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              csv: 'info',
+              excel: 'success',
+              json: 'warn',
+              xml: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'status',
+          header: 'DATA_MIGRATION.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              completed: 'success',
+              importing: 'info',
+              failed: 'danger',
+              pending: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'progress',
+          header: 'DATA_MIGRATION.PROGRESS',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            if (row.totalRows > 0) {
+              const percent = (row.processedRows / row.totalRows) * 100;
+              return `${row.processedRows}/${row.totalRows} (${percent.toFixed(0)}%)`;
+            }
+            return '-';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'projectId',
+          type: 'select',
+          label: 'DATA_MIGRATION.PROJECT',
+          placeholder: 'DATA_MIGRATION.FILTER_BY_PROJECT',
+          options: [],
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'DATA_MIGRATION.STATUS',
+          placeholder: 'DATA_MIGRATION.FILTER_BY_STATUS',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'DATA_MIGRATION.VIEW',
+          handler: (row: any) => this.viewJob(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.dataMigration.importJobsFindAll.query({
+            projectId: params.projectId || this.selectedProject || undefined,
+            status: params.status || undefined,
+          });
+          this.importJobs = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.importJobs,
+            total: Array.isArray(result) ? result.length : (result?.total || this.importJobs.length),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'DATA_MIGRATION.NO_JOBS',
+    };
+
+    // Update import jobs filter options when projects are loaded
+    this.loadProjectsForFilter();
+    this.cdr.detectChanges();
+  }
+
+  async loadProjectsForFilter() {
     try {
-      this.projects = await this.trpc.client.dataMigration.projectsFindAll.query({
-        status: this.selectedStatus || undefined,
-      });
+      const result = await this.trpc.client.dataMigration.projectsFindAll.query();
+      this.projects = Array.isArray(result) ? result : (result?.items || result || []);
+      if (this.importJobsTableConfig?.filters) {
+        const projectFilter = this.importJobsTableConfig.filters.find(f => f.field === 'projectId');
+        if (projectFilter) {
+          projectFilter.options = this.projects.map((p: any) => ({
+            label: p.projectName,
+            value: p.id,
+          }));
+        }
+      }
+      this.cdr.detectChanges();
     } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
+      console.error('Error loading projects for filter:', error);
     }
   }
 
-  async loadImportJobs(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loadingJobs = true;
-    try {
-      this.importJobs = await this.trpc.client.dataMigration.importJobsFindAll.query({
-        projectId: this.selectedProject || undefined,
-        status: this.selectedJobStatus || undefined,
-      });
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loadingJobs = false;
-    }
+  onImportJobsFilterChange() {
+    // Filter value is handled by BaseTableComponent internally
+    this.importJobsTable?.reload();
   }
 
   openProjectDialog() {
@@ -469,7 +681,8 @@ export class DataMigrationManagementComponent implements OnInit {
 
       this.projectDialog = false;
       if (this.businessId) {
-        await this.loadProjects(this.businessId);
+        this.projectsTable?.reload();
+        await this.loadProjectsForFilter();
       }
     } catch (error: any) {
       this.messageService.add({

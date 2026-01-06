@@ -31,7 +31,7 @@ export class CustomerStatementComponent implements OnInit {
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
+  router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
   customerId: string | null = null;
@@ -128,6 +128,14 @@ export class CustomerStatementComponent implements OnInit {
     const transactions = this.getTransactions();
     if (transactions.length === 0) return 0;
     return transactions[transactions.length - 1].balance;
+  }
+
+  getTotalInvoices(): number {
+    return this.invoices.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0);
+  }
+
+  getTotalPayments(): number {
+    return this.payments.reduce((sum, pay) => sum + Number(pay.amount || 0), 0);
   }
 
   onExportPDF() {

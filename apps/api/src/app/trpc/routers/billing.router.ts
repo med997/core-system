@@ -1394,6 +1394,138 @@ const invoicesRouter = router({
 
       return updated;
     }),
+
+  approveInvoice: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const invoice = await ctx.prisma.coreInvoice.findUnique({
+        where: { id: input.id },
+        include: {
+          customer: true,
+        },
+      });
+
+      if (!invoice) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Invoice not found',
+        });
+      }
+
+      if (!['draft', 'pre_invoice'].includes(invoice.status)) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Only draft or pre_invoice invoices can be approved',
+        });
+      }
+
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Update invoice status to approved
+      const updated = await ctx.prisma.coreInvoice.update({
+        where: { id: input.id },
+        data: { status: 'approved' },
+      });
+
+      return updated;
+    }),
+
+  issueInvoice: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      const invoice = await ctx.prisma.coreInvoice.findUnique({
+        where: { id: input.id },
+        include: {
+          customer: true,
+        },
+      });
+
+      if (!invoice) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Invoice not found',
+        });
+      }
+
+      if (invoice.status !== 'approved') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Only approved invoices can be issued',
+        });
+      }
+
+      // Convert preInvoice number to final invoice number if needed
+      let invoiceNumber = invoice.invoiceNumber;
+      if (invoiceNumber.startsWith('PRE-')) {
+        const year = new Date().getFullYear();
+        const count = await ctx.prisma.coreInvoice.count({
+          where: {
+            businessId,
+            invoiceNumber: {
+              startsWith: `INV-${year}-`,
+            },
+          },
+        });
+        invoiceNumber = `INV-${year}-${String(count + 1).padStart(6, '0')}`;
+      }
+
+      // Update invoice to issued status
+      const updated = await ctx.prisma.coreInvoice.update({
+        where: { id: input.id },
+        data: {
+          status: 'issued',
+          invoiceNumber: invoiceNumber,
+        },
+      });
+
+      // Note: Customer balance is calculated from invoices
+      // No direct balance field in CoreCustomer model
+
+      // Create accounting journal entry
+      try {
+        const accountsReceivableAccount = await findAccount(ctx.prisma, businessId, 'accounts_receivable');
+        const revenueAccount = await findAccount(ctx.prisma, businessId, 'revenue');
+        const taxPayableAccount = await findAccount(ctx.prisma, businessId, 'tax_payable');
+
+        await createJournalEntry(ctx.prisma, {
+          businessId,
+          branchId: invoice.branchId || undefined,
+          entryDate: invoice.invoiceDate,
+          description: `Invoice ${invoiceNumber} - ${invoice.customer.name}`,
+          referenceType: 'invoice',
+          referenceId: invoice.id,
+          sourceSystem: 'billing',
+          createdBy: ctx.user?.id || '',
+          lines: [
+            {
+              accountId: accountsReceivableAccount.id,
+              debit: Number(invoice.totalAmount),
+              credit: 0,
+              description: `Invoice ${invoiceNumber}`,
+            },
+            {
+              accountId: revenueAccount.id,
+              debit: 0,
+              credit: Number(invoice.subtotal || 0),
+              description: `Revenue from invoice ${invoiceNumber}`,
+            },
+            {
+              accountId: taxPayableAccount.id,
+              debit: 0,
+              credit: Number(invoice.taxAmount || 0),
+              description: `Tax from invoice ${invoiceNumber}`,
+            },
+          ],
+        });
+      } catch (error) {
+        console.error('Failed to create accounting entry:', error);
+        // Don't fail the invoice issuance if accounting fails
+      }
+
+      return updated;
+    }),
 });
 
 // ==================== Payments Router ====================
@@ -1495,7 +1627,7 @@ const paymentsRouter = router({
           cardLastFour: input.cardLastFour || null,
           allocatedAmount: 0,
           unallocatedAmount: input.amount,
-          status: 'pending',
+          status: 'completed', // Auto-complete payment
           collectionPoint: input.collectionPoint || null,
           collectedBy: ctx.user?.id || null,
           notes: input.notes || null,
@@ -1505,7 +1637,88 @@ const paymentsRouter = router({
         },
       });
 
+      // Note: Customer balance is calculated from invoices and payments
+      // No direct balance field in CoreCustomer model
+
+      // Create accounting journal entry for payment
+      try {
+        const cashAccount = await findAccount(ctx.prisma, businessId, 'cash');
+        const accountsReceivableAccount = await findAccount(ctx.prisma, businessId, 'accounts_receivable');
+
+        await createJournalEntry(ctx.prisma, {
+          businessId,
+          branchId: input.branchId || undefined,
+          entryDate: input.paymentDate,
+          description: `Payment ${paymentNumber}`,
+          referenceType: 'payment',
+          referenceId: payment.id,
+          sourceSystem: 'billing',
+          createdBy: ctx.user?.id || '',
+          lines: [
+            {
+              accountId: cashAccount.id,
+              debit: input.amount,
+              credit: 0,
+              description: `Payment ${paymentNumber}`,
+            },
+            {
+              accountId: accountsReceivableAccount.id,
+              debit: 0,
+              credit: input.amount,
+              description: `Payment ${paymentNumber}`,
+            },
+          ],
+        });
+      } catch (error) {
+        console.error('Failed to create accounting entry for payment:', error);
+        // Don't fail the payment creation if accounting fails
+      }
+
       return payment;
+    }),
+
+  update: publicProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        data: z.object({
+          amount: z.coerce.number().optional(),
+          paymentMethod: z.string().nullable().optional(),
+          referenceNumber: z.string().nullable().optional(),
+          status: z.string().optional(),
+          notes: z.string().optional(),
+        }),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      const payment = await ctx.prisma.corePayment.findFirst({
+        where: {
+          id: input.id,
+          businessId,
+        },
+      });
+
+      if (!payment) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Payment not found',
+        });
+      }
+
+      const updated = await ctx.prisma.corePayment.update({
+        where: { id: input.id },
+        data: {
+          ...(input.data.amount !== undefined && { amount: input.data.amount }),
+          ...(input.data.paymentMethod !== undefined && { paymentMethod: input.data.paymentMethod }),
+          ...(input.data.referenceNumber !== undefined && { referenceNumber: input.data.referenceNumber }),
+          ...(input.data.status !== undefined && { status: input.data.status }),
+          ...(input.data.notes !== undefined && { notes: input.data.notes }),
+        },
+      });
+
+      return updated;
     }),
 
   allocate: publicProcedure
@@ -1933,6 +2146,53 @@ const debtsRouter = router({
       return aging;
     }),
 
+  create: publicProcedure
+    .input(
+      z.object({
+        businessId: z.string().optional(),
+        customerId: z.string(),
+        debtType: z.string().optional(),
+        originalAmount: z.coerce.number(),
+        dueDate: z.coerce.date().optional(),
+        notes: z.string().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Verify customer belongs to business
+      const customer = await ctx.prisma.coreCustomer.findFirst({
+        where: {
+          id: input.customerId,
+          businessId,
+        },
+      });
+
+      if (!customer) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Customer not found',
+        });
+      }
+
+      const debt = await ctx.prisma.coreDebt.create({
+        data: {
+          customerId: input.customerId,
+          debtType: input.debtType || 'invoice',
+          originalAmount: input.originalAmount,
+          remainingAmount: input.originalAmount,
+          dueDate: input.dueDate || null,
+          status: 'outstanding',
+          notes: input.notes || null,
+        },
+        include: {
+          customer: true,
+        },
+      });
+
+      return debt;
+    }),
+
   createPaymentPlan: publicProcedure
     .input(
       z.object({
@@ -2116,6 +2376,807 @@ const meterReadingsRouter = router({
     }),
 });
 
+// ==================== Billing Cycles Router ====================
+
+const billingCyclesRouter = router({
+  findAll: publicProcedure
+    .input(
+      z.object({
+        status: z.string().optional(),
+        fromDate: z.coerce.date().optional(),
+        toDate: z.coerce.date().optional(),
+      })
+    )
+    .query(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Filter billing cycles by businessId through invoices relation
+      const where: any = {
+        invoices: {
+          some: {
+            businessId, // Filter cycles that have invoices for this business
+          },
+        },
+        ...(input.status && { status: input.status }),
+        ...(input.fromDate && { startDate: { gte: input.fromDate } }),
+        ...(input.toDate && { endDate: { lte: input.toDate } }),
+      };
+
+      const items = await ctx.prisma.coreBillingCycle.findMany({
+        where,
+        include: {
+          invoices: {
+            where: { businessId }, // Only include invoices for this business
+            select: {
+              id: true,
+              totalAmount: true,
+              status: true,
+            },
+          },
+        },
+        orderBy: { startDate: 'desc' },
+      });
+
+      return items;
+    }),
+
+  findOne: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .query(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      const item = await ctx.prisma.coreBillingCycle.findFirst({
+        where: {
+          id: input.id,
+          invoices: {
+            some: {
+              businessId, // Verify cycle belongs to this business through invoices
+            },
+          },
+        },
+        include: {
+          invoices: {
+            where: { businessId }, // Only include invoices for this business
+            include: {
+              customer: true,
+            },
+          },
+        },
+      });
+
+      if (!item) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Billing cycle not found',
+        });
+      }
+
+      return item;
+    }),
+
+  create: publicProcedure
+    .input(
+      z.object({
+        cycleCode: z.string(),
+        cycleName: z.string().optional(),
+        startDate: z.coerce.date(),
+        endDate: z.coerce.date(),
+        readingStartDate: z.coerce.date().optional(),
+        readingEndDate: z.coerce.date().optional(),
+        billingDate: z.coerce.date().optional(),
+        dueDate: z.coerce.date().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Check if cycle code already exists (globally unique)
+      const existing = await ctx.prisma.coreBillingCycle.findUnique({
+        where: { cycleCode: input.cycleCode },
+      });
+
+      if (existing) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'Billing cycle code already exists',
+        });
+      }
+
+      // Note: CoreBillingCycle doesn't have businessId directly
+      // Business isolation is maintained through invoices created in this cycle
+      const cycle = await ctx.prisma.coreBillingCycle.create({
+        data: {
+          cycleCode: input.cycleCode,
+          cycleName: input.cycleName || null,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          readingStartDate: input.readingStartDate || null,
+          readingEndDate: input.readingEndDate || null,
+          billingDate: input.billingDate || null,
+          dueDate: input.dueDate || null,
+          status: 'reading', // Start in reading phase
+        },
+      });
+
+      return cycle;
+    }),
+
+  update: publicProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        cycleName: z.string().optional(),
+        startDate: z.coerce.date().optional(),
+        endDate: z.coerce.date().optional(),
+        readingStartDate: z.coerce.date().optional(),
+        readingEndDate: z.coerce.date().optional(),
+        billingDate: z.coerce.date().optional(),
+        dueDate: z.coerce.date().optional(),
+        status: z.string().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+      const { id, ...updateData } = input;
+
+      // Verify cycle belongs to this business through invoices
+      const existing = await ctx.prisma.coreBillingCycle.findFirst({
+        where: {
+          id,
+          invoices: {
+            some: {
+              businessId, // Verify through invoices
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Billing cycle not found',
+        });
+      }
+
+      const cycle = await ctx.prisma.coreBillingCycle.update({
+        where: { id },
+        data: {
+          ...(updateData.cycleName !== undefined && { cycleName: updateData.cycleName }),
+          ...(updateData.startDate !== undefined && { startDate: updateData.startDate }),
+          ...(updateData.endDate !== undefined && { endDate: updateData.endDate }),
+          ...(updateData.readingStartDate !== undefined && { readingStartDate: updateData.readingStartDate }),
+          ...(updateData.readingEndDate !== undefined && { readingEndDate: updateData.readingEndDate }),
+          ...(updateData.billingDate !== undefined && { billingDate: updateData.billingDate }),
+          ...(updateData.dueDate !== undefined && { dueDate: updateData.dueDate }),
+          ...(updateData.status !== undefined && { status: updateData.status }),
+        },
+      });
+
+      return cycle;
+    }),
+
+  generateInvoices: publicProcedure
+    .input(
+      z.object({
+        cycleId: z.string(),
+        customerIds: z.array(z.string()).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Verify cycle belongs to this business through invoices
+      const cycle = await ctx.prisma.coreBillingCycle.findFirst({
+        where: {
+          id: input.cycleId,
+          invoices: {
+            some: {
+              businessId, // Verify through invoices
+            },
+          },
+        },
+      });
+
+      if (!cycle) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Billing cycle not found',
+        });
+      }
+
+      if (cycle.status !== 'billing') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Billing cycle must be in billing phase to generate invoices',
+        });
+      }
+
+      // Get customers to bill
+      const where: any = {
+        businessId,
+        status: 'active',
+        ...(input.customerIds && input.customerIds.length > 0 && { id: { in: input.customerIds } }),
+      };
+
+      const customers = await ctx.prisma.coreCustomer.findMany({
+        where,
+        include: {
+          meter: true,
+          tariff: true,
+        },
+      });
+
+      const generatedInvoices: any[] = [];
+      const errors: any[] = [];
+
+      for (const customer of customers) {
+        try {
+          // Get latest meter reading
+          const latestReading = await ctx.prisma.coreMeterReading.findFirst({
+            where: {
+              meterId: customer.meterId || undefined,
+              readingDate: {
+                gte: cycle.readingStartDate || cycle.startDate,
+                lte: cycle.readingEndDate || cycle.endDate,
+              },
+            },
+            orderBy: { readingDate: 'desc' },
+          });
+
+          if (!latestReading) {
+            errors.push({ customerId: customer.id, error: 'No meter reading found' });
+            continue;
+          }
+
+          // Get previous reading (from last invoice)
+          const lastInvoice = await ctx.prisma.coreInvoice.findFirst({
+            where: {
+              customerId: customer.id,
+              status: { in: ['issued', 'partial', 'paid'] },
+            },
+            orderBy: { invoiceDate: 'desc' },
+          });
+
+          const previousReading = lastInvoice?.currentReading || latestReading.previousReading || 0;
+          const currentReading = Number(latestReading.currentReading);
+          const consumption = currentReading - Number(previousReading);
+
+          if (consumption <= 0) {
+            errors.push({ customerId: customer.id, error: 'Invalid consumption' });
+            continue;
+          }
+
+          // Calculate charges using tariff
+          let energyCharges = 0;
+          let fixedCharges = 0;
+          let meterRent = 0;
+
+          if (customer.tariff) {
+            // Apply tiered pricing
+            const tariffTiers = await ctx.prisma.coreTariffTier.findMany({
+              where: { tariffId: customer.tariff.id },
+              orderBy: { tierNumber: 'asc' },
+            });
+
+            let remainingConsumption = consumption;
+            for (const tier of tariffTiers) {
+              const tierFrom = Number(tier.fromUnits);
+              const tierTo = tier.toUnits ? Number(tier.toUnits) : Infinity;
+              const tierRate = Number(tier.rate);
+
+              if (remainingConsumption <= 0) break;
+
+              const tierConsumption = Math.min(
+                remainingConsumption,
+                tierTo - tierFrom
+              );
+
+              if (tierConsumption > 0) {
+                energyCharges += tierConsumption * tierRate;
+                remainingConsumption -= tierConsumption;
+              }
+            }
+
+            // Fixed charges and meter rent are not in CoreTariff model
+            // Use default values or get from configuration
+            fixedCharges = 0; // TODO: Get from configuration or subscription
+            meterRent = 0; // TODO: Get from configuration or subscription
+          }
+
+          const subtotal = energyCharges + fixedCharges + meterRent;
+          const taxAmount = subtotal * 0.05; // 5% tax (configurable)
+          
+          // Calculate previous balance from unpaid invoices
+          const unpaidInvoices = await ctx.prisma.coreInvoice.findMany({
+            where: {
+              customerId: customer.id,
+              status: { in: ['issued', 'partial', 'overdue'] },
+            },
+          });
+          const previousBalance = unpaidInvoices.reduce(
+            (sum, inv) => sum + Number(inv.remainingAmount || 0),
+            0
+          );
+          
+          const totalAmount = subtotal + taxAmount + previousBalance;
+
+          // Generate invoice number
+          const year = new Date().getFullYear();
+          const count = await ctx.prisma.coreInvoice.count({
+            where: {
+              businessId,
+              invoiceNumber: {
+                startsWith: `INV-${year}-`,
+              },
+            },
+          });
+          const invoiceNumber = `INV-${year}-${String(count + 1).padStart(6, '0')}`;
+
+          // Create invoice (status: draft - requires approval)
+          const invoice = await ctx.prisma.coreInvoice.create({
+            data: {
+              businessId,
+              branchId: customer.branchId || null,
+              customerId: customer.id,
+              billingCycleId: cycle.id,
+              invoiceNumber,
+              invoiceDate: cycle.billingDate || new Date(),
+              dueDate: cycle.dueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+              periodFrom: cycle.startDate,
+              periodTo: cycle.endDate,
+              previousReading: previousReading,
+              currentReading: currentReading,
+              consumption: consumption,
+              energyCharges: energyCharges,
+              fixedCharges: fixedCharges,
+              meterRent: meterRent,
+              subtotal: subtotal,
+              taxAmount: taxAmount,
+              previousBalance: previousBalance,
+              totalAmount: totalAmount,
+              remainingAmount: totalAmount,
+              status: 'draft', // Draft status - requires approval
+            },
+          });
+
+          // Create invoice items
+          await ctx.prisma.coreInvoiceItem.create({
+            data: {
+              invoiceId: invoice.id,
+              itemType: 'energy',
+              description: `Energy consumption: ${consumption} units`,
+              quantity: consumption,
+              unitPrice: energyCharges / consumption,
+              amount: energyCharges,
+            },
+          });
+
+          if (fixedCharges > 0) {
+            await ctx.prisma.coreInvoiceItem.create({
+              data: {
+                invoiceId: invoice.id,
+                itemType: 'fixed',
+                description: 'Fixed charges',
+                quantity: 1,
+                unitPrice: fixedCharges,
+                amount: fixedCharges,
+              },
+            });
+          }
+
+          if (meterRent > 0) {
+            await ctx.prisma.coreInvoiceItem.create({
+              data: {
+                invoiceId: invoice.id,
+                itemType: 'meter_rent',
+                description: 'Meter rent',
+                quantity: 1,
+                unitPrice: meterRent,
+                amount: meterRent,
+              },
+            });
+          }
+
+          // Note: Customer balance is calculated from invoices
+          // No direct balance field in CoreCustomer model
+
+          // Create accounting journal entry
+          try {
+            const accountsReceivableAccount = await findAccount(ctx.prisma, businessId, 'accounts_receivable');
+            const revenueAccount = await findAccount(ctx.prisma, businessId, 'revenue');
+            const taxPayableAccount = await findAccount(ctx.prisma, businessId, 'tax_payable');
+
+            await createJournalEntry(ctx.prisma, {
+              businessId,
+              branchId: customer.branchId || undefined,
+              entryDate: invoice.invoiceDate,
+              description: `Invoice ${invoiceNumber} - ${customer.name}`,
+              referenceType: 'invoice',
+              referenceId: invoice.id,
+              sourceSystem: 'billing',
+              createdBy: ctx.user?.id || '',
+              lines: [
+                {
+                  accountId: accountsReceivableAccount.id,
+                  debit: totalAmount,
+                  credit: 0,
+                  description: `Invoice ${invoiceNumber}`,
+                },
+                {
+                  accountId: revenueAccount.id,
+                  debit: 0,
+                  credit: subtotal,
+                  description: `Revenue from invoice ${invoiceNumber}`,
+                },
+                {
+                  accountId: taxPayableAccount.id,
+                  debit: 0,
+                  credit: taxAmount,
+                  description: `Tax from invoice ${invoiceNumber}`,
+                },
+              ],
+            });
+          } catch (error) {
+            console.error('Failed to create accounting entry:', error);
+            // Don't fail the invoice creation if accounting fails
+          }
+
+          generatedInvoices.push(invoice);
+        } catch (error: any) {
+          errors.push({ customerId: customer.id, error: error.message });
+        }
+      }
+
+      return {
+        generated: generatedInvoices.length,
+        errors: errors.length,
+        invoices: generatedInvoices,
+        errorDetails: errors,
+      };
+    }),
+
+  moveToBilling: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      const cycle = await ctx.prisma.coreBillingCycle.findFirst({
+        where: {
+          id: input.id,
+          invoices: {
+            some: {
+              businessId, // Verify through invoices
+            },
+          },
+        },
+      });
+
+      if (!cycle) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Billing cycle not found',
+        });
+      }
+
+      if (cycle.status !== 'reading') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Billing cycle must be in reading phase to move to billing',
+        });
+      }
+
+      const updated = await ctx.prisma.coreBillingCycle.update({
+        where: { id: input.id },
+        data: { status: 'billing' },
+      });
+
+      return updated;
+    }),
+
+  close: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      const cycle = await ctx.prisma.coreBillingCycle.findFirst({
+        where: {
+          id: input.id,
+          invoices: {
+            some: {
+              businessId, // Verify through invoices
+            },
+          },
+        },
+      });
+
+      if (!cycle) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Billing cycle not found',
+        });
+      }
+
+      if (cycle.status !== 'billing') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Billing cycle must be in billing phase to close',
+        });
+      }
+
+      const updated = await ctx.prisma.coreBillingCycle.update({
+        where: { id: input.id },
+        data: { status: 'closed' },
+      });
+
+      return updated;
+    }),
+
+  generatePreInvoices: publicProcedure
+    .input(
+      z.object({
+        cycleId: z.string(),
+        readingIds: z.array(z.string()).optional(), // Optional: specific readings, or all approved readings
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Verify cycle belongs to this business (check if it has any invoices for this business, or allow if no invoices yet)
+      const cycle = await ctx.prisma.coreBillingCycle.findFirst({
+        where: {
+          id: input.cycleId,
+          OR: [
+            {
+              invoices: {
+                some: {
+                  businessId, // Has invoices for this business
+                },
+              },
+            },
+            {
+              invoices: {
+                none: {}, // No invoices yet (new cycle)
+              },
+            },
+          ],
+        },
+      });
+
+      if (!cycle) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Billing cycle not found',
+        });
+      }
+
+      if (cycle.status !== 'reading') {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'PreInvoices can only be generated in reading phase',
+        });
+      }
+
+      // Get approved readings for this cycle
+      const where: any = {
+        businessId,
+        readingDate: {
+          gte: cycle.readingStartDate || cycle.startDate,
+          lte: cycle.readingEndDate || cycle.endDate,
+        },
+        isVerified: true, // Only approved readings
+        ...(input.readingIds && input.readingIds.length > 0 && { id: { in: input.readingIds } }),
+      };
+
+      const readings = await ctx.prisma.coreMeterReading.findMany({
+        where,
+        include: {
+          customer: {
+            include: {
+              tariff: true,
+              meter: true,
+            },
+          },
+        },
+      });
+
+      const generatedPreInvoices: any[] = [];
+      const errors: any[] = [];
+
+      for (const reading of readings) {
+        try {
+          if (!reading.customer) {
+            errors.push({ readingId: reading.id, error: 'No customer found' });
+            continue;
+          }
+
+          // Get previous reading (from last invoice or previous cycle)
+          const lastInvoice = await ctx.prisma.coreInvoice.findFirst({
+            where: {
+              customerId: reading.customer.id,
+              status: { in: ['issued', 'partial', 'paid', 'pre_invoice'] },
+            },
+            orderBy: { invoiceDate: 'desc' },
+          });
+
+          const previousReading = lastInvoice?.currentReading || reading.previousReading || 0;
+          const currentReading = Number(reading.currentReading);
+          const consumption = currentReading - Number(previousReading);
+
+          if (consumption <= 0) {
+            errors.push({ readingId: reading.id, error: 'Invalid consumption' });
+            continue;
+          }
+
+          // Calculate charges using tariff
+          let energyCharges = 0;
+          let fixedCharges = 0;
+          let meterRent = 0;
+
+          if (reading.customer.tariff) {
+            // Apply tiered pricing
+            const tariffTiers = await ctx.prisma.coreTariffTier.findMany({
+              where: { tariffId: reading.customer.tariff.id },
+              orderBy: { tierNumber: 'asc' },
+            });
+
+            let remainingConsumption = consumption;
+            for (const tier of tariffTiers) {
+              const tierFrom = Number(tier.fromUnits);
+              const tierTo = tier.toUnits ? Number(tier.toUnits) : Infinity;
+              const tierRate = Number(tier.rate);
+
+              if (remainingConsumption <= 0) break;
+
+              const tierConsumption = Math.min(
+                remainingConsumption,
+                tierTo - tierFrom
+              );
+
+              if (tierConsumption > 0) {
+                energyCharges += tierConsumption * tierRate;
+                remainingConsumption -= tierConsumption;
+              }
+            }
+
+            // Fixed charges and meter rent are not in CoreTariff model
+            fixedCharges = 0; // TODO: Get from configuration or subscription
+            meterRent = 0; // TODO: Get from configuration or subscription
+          }
+
+          const subtotal = energyCharges + fixedCharges + meterRent;
+          const taxAmount = subtotal * 0.05; // 5% tax (configurable)
+          
+          // Calculate previous balance from unpaid invoices
+          const unpaidInvoices = await ctx.prisma.coreInvoice.findMany({
+            where: {
+              customerId: reading.customer.id,
+              status: { in: ['issued', 'partial', 'overdue'] },
+            },
+          });
+          const previousBalance = unpaidInvoices.reduce(
+            (sum, inv) => sum + Number(inv.remainingAmount || 0),
+            0
+          );
+          
+          const totalAmount = subtotal + taxAmount + previousBalance;
+
+          // Generate preInvoice number
+          const year = new Date().getFullYear();
+          const count = await ctx.prisma.coreInvoice.count({
+            where: {
+              businessId,
+              invoiceNumber: {
+                startsWith: `PRE-${year}-`,
+              },
+            },
+          });
+          const invoiceNumber = `PRE-${year}-${String(count + 1).padStart(6, '0')}`;
+
+          // Create preInvoice (status: pre_invoice)
+          const preInvoice = await ctx.prisma.coreInvoice.create({
+            data: {
+              businessId,
+              branchId: reading.customer.branchId || null,
+              customerId: reading.customer.id,
+              billingCycleId: cycle.id,
+              invoiceNumber,
+              invoiceDate: cycle.billingDate || new Date(),
+              dueDate: cycle.dueDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+              periodFrom: cycle.startDate,
+              periodTo: cycle.endDate,
+              previousReading: previousReading,
+              currentReading: currentReading,
+              consumption: consumption,
+              energyCharges: energyCharges,
+              fixedCharges: fixedCharges,
+              meterRent: meterRent,
+              subtotal: subtotal,
+              taxAmount: taxAmount,
+              previousBalance: previousBalance,
+              totalAmount: totalAmount,
+              remainingAmount: totalAmount,
+              status: 'pre_invoice', // PreInvoice status
+            },
+          });
+
+          // Create invoice items
+          await ctx.prisma.coreInvoiceItem.create({
+            data: {
+              invoiceId: preInvoice.id,
+              itemType: 'energy',
+              description: `Energy consumption: ${consumption} units`,
+              quantity: consumption,
+              unitPrice: energyCharges / consumption,
+              amount: energyCharges,
+            },
+          });
+
+          if (fixedCharges > 0) {
+            await ctx.prisma.coreInvoiceItem.create({
+              data: {
+                invoiceId: preInvoice.id,
+                itemType: 'fixed',
+                description: 'Fixed charges',
+                quantity: 1,
+                unitPrice: fixedCharges,
+                amount: fixedCharges,
+              },
+            });
+          }
+
+          if (meterRent > 0) {
+            await ctx.prisma.coreInvoiceItem.create({
+              data: {
+                invoiceId: preInvoice.id,
+                itemType: 'meter_rent',
+                description: 'Meter rent',
+                quantity: 1,
+                unitPrice: meterRent,
+                amount: meterRent,
+              },
+            });
+          }
+
+          generatedPreInvoices.push(preInvoice);
+        } catch (error: any) {
+          errors.push({ readingId: reading.id, error: error.message });
+        }
+      }
+
+      return {
+        generated: generatedPreInvoices.length,
+        errors: errors.length,
+        preInvoices: generatedPreInvoices,
+        errorDetails: errors,
+      };
+    }),
+
+  approveReading: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      const reading = await ctx.prisma.coreMeterReading.findUnique({
+        where: { id: input.id },
+      });
+
+      if (!reading) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Meter reading not found',
+        });
+      }
+
+      const updated = await ctx.prisma.coreMeterReading.update({
+        where: { id: input.id },
+        data: {
+          isVerified: true,
+          verificationNotes: 'Approved',
+        },
+      });
+
+      return updated;
+    }),
+});
+
 // ==================== Tariffs Router ====================
 
 const tariffsRouter = router({
@@ -2127,10 +3188,19 @@ const tariffsRouter = router({
       })
     )
     .query(async ({ ctx, input }) => {
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Filter tariffs by customers that belong to this business
+      // Note: CoreTariff doesn't have businessId, so we filter through customers
       const items = await ctx.prisma.coreTariff.findMany({
         where: {
           ...(input.type && { type: input.type }),
           ...(input.isActive !== undefined && { isActive: input.isActive }),
+          customers: {
+            some: {
+              businessId, // Only tariffs used by customers in this business
+            },
+          },
         },
         include: {
           tiers: {
@@ -2145,8 +3215,18 @@ const tariffsRouter = router({
   findOne: publicProcedure
     .input(z.object({ id: z.string() }))
     .query(async ({ ctx, input }) => {
-      const item = await ctx.prisma.coreTariff.findUnique({
-        where: { id: input.id },
+      const businessId = await getBusinessId(ctx.prisma, ctx.user?.id);
+
+      // Verify tariff is used by customers in this business
+      const item = await ctx.prisma.coreTariff.findFirst({
+        where: {
+          id: input.id,
+          customers: {
+            some: {
+              businessId, // Verify through customers
+            },
+          },
+        },
         include: {
           tiers: {
             orderBy: { tierNumber: 'asc' },
@@ -3150,6 +4230,7 @@ export const billingRouter = router({
   customers: customersRouter,
   subscriptions: subscriptionsRouter,
   subsidies: subsidiesRouter,
+  billingCycles: billingCyclesRouter,
   invoices: invoicesRouter,
   payments: paymentsRouter,
   debts: debtsRouter,

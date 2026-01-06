@@ -1,22 +1,22 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
 import { DialogModule } from 'primeng/dialog';
 import { TreeModule } from 'primeng/tree';
 import { ToastModule } from 'primeng/toast';
 import { CardModule } from 'primeng/card';
 import { TabsModule } from 'primeng/tabs';
+import { InputTextModule } from 'primeng/inputtext';
+import { TextareaModule } from 'primeng/textarea';
 import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { OrganizationService } from '../../../../core/organization/organization.service';
 import { ContextService } from '../../../../core/services/context.service';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 interface CostCenterNode {
   key: string;
@@ -32,35 +32,22 @@ interface CostCenterNode {
   imports: [
     CommonModule,
     FormsModule,
-    TableModule,
     ButtonModule,
-    InputTextModule,
-    TextareaModule,
     DialogModule,
     TreeModule,
     ToastModule,
     CardModule,
     TabsModule,
+    InputTextModule,
+    TextareaModule,
     TranslateModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <div class="flex items-center gap-2">
-          <h2 class="text-2xl font-bold">{{ 'ACCOUNTING.COST_CENTERS.TITLE' | translate }}</h2>
-          <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        </div>
-        <p-button
-          [label]="'ACCOUNTING.COST_CENTERS.NEW_COST_CENTER' | translate"
-          icon="pi pi-plus"
-          (click)="openNew()"
-        ></p-button>
-      </div>
 
       <p-tabs value="0">
         <p-tablist>
@@ -131,50 +118,7 @@ interface CostCenterNode {
           <!-- List View -->
           <p-tabpanel value="1">
             <p-card>
-            <p-table [value]="costCenters || []" styleClass="p-datatable-sm" [loading]="loading">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 100px">{{ 'ACCOUNTING.COST_CENTERS.CODE' | translate }}</th>
-                  <th>{{ 'ACCOUNTING.COST_CENTERS.NAME' | translate }}</th>
-                  <th>{{ 'ACCOUNTING.COST_CENTERS.TYPE' | translate }}</th>
-                  <th>{{ 'ACCOUNTING.COST_CENTERS.PARENT' | translate }}</th>
-                  <th>{{ 'ACCOUNTING.COST_CENTERS.STATION' | translate }}</th>
-                  <th style="width: 150px">{{ 'ACCOUNTING.COST_CENTERS.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-costCenter>
-                <tr>
-                  <td class="font-mono text-sm">{{ costCenter.code }}</td>
-                  <td class="font-semibold">{{ costCenter.name }}</td>
-                  <td>{{ costCenter.type || '-' }}</td>
-                  <td>{{ costCenter.parent?.name || '-' }}</td>
-                  <td>{{ costCenter.station?.name || '-' }}</td>
-                  <td>
-                    <div class="flex gap-2">
-                      <p-button
-                        icon="pi pi-pencil"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="editCostCenter(costCenter)"
-                        [title]="'ACCOUNTING.COST_CENTERS.EDIT' | translate"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-trash"
-                        styleClass="p-button-text p-button-sm p-button-danger"
-                        (click)="deleteCostCenter(costCenter)"
-                        [title]="'ACCOUNTING.COST_CENTERS.DELETE' | translate"
-                      ></p-button>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="6" class="text-center py-8 text-gray-500">
-                    {{ 'ACCOUNTING.COST_CENTERS.NO_COST_CENTERS' | translate }}
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #baseTable [config]="tableConfig"></app-base-table>
           </p-card>
           </p-tabpanel>
         </p-tabpanels>
@@ -250,6 +194,8 @@ interface CostCenterNode {
   `,
 })
 export class CostCentersManagementComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['accounting-cost-centers'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -259,8 +205,9 @@ export class CostCentersManagementComponent implements OnInit {
   costCenters: any[] | null = null;
   treeNodes: CostCenterNode[] | null = null;
   selectedNode: CostCenterNode | null = null;
-  loading = false;
   saving = false;
+
+  tableConfig!: BaseTableConfig;
   businessId: string | null = null;
   branchId: string | null = null;
   private orgService = inject(OrganizationService);
@@ -306,13 +253,118 @@ export class CostCentersManagementComponent implements OnInit {
     this.contextService.context$.subscribe(context => {
       this.branchId = context.branch?.id || null;
       if (this.businessId) {
+        this.initializeTableConfig();
         this.loadCostCenters();
       }
     });
+    
+    if (this.businessId) {
+      this.initializeTableConfig();
+    }
+  }
+
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-sitemap',
+        title: 'ACCOUNTING.COST_CENTERS.TITLE',
+        subtitle: '',
+        addButton: {
+          label: 'ACCOUNTING.COST_CENTERS.NEW_COST_CENTER',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'ACCOUNTING.COST_CENTERS.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'ACCOUNTING.COST_CENTERS.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'type',
+          header: 'ACCOUNTING.COST_CENTERS.TYPE',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'parent',
+          header: 'ACCOUNTING.COST_CENTERS.PARENT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.parent?.name || '-',
+        },
+        {
+          field: 'station',
+          header: 'ACCOUNTING.COST_CENTERS.STATION',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.station?.name || '-',
+        },
+      ],
+      filters: [
+        {
+          field: 'search',
+          type: 'text',
+          label: 'ACCOUNTING.COST_CENTERS.SEARCH',
+          placeholder: 'ACCOUNTING.COST_CENTERS.SEARCH_PLACEHOLDER',
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'ACCOUNTING.COST_CENTERS.EDIT',
+          handler: (row: any) => this.editCostCenter(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'ACCOUNTING.COST_CENTERS.DELETE',
+          handler: (row: any) => this.deleteCostCenter(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result: any = await this.trpc.client.accounting.costCenters.findAll.query({
+            businessId: undefined,
+            branchId: this.branchId || undefined,
+          });
+          this.costCenters = Array.isArray(result) ? result : (result?.items || result || []);
+          await this.loadTree();
+          this.cdr.detectChanges();
+          return {
+            items: this.costCenters || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.costCenters?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ACCOUNTING.COST_CENTERS.NO_COST_CENTERS',
+    };
+    this.cdr.detectChanges();
   }
 
   async loadCostCenters() {
-    this.loading = true;
     try {
       this.costCenters = await this.trpc.client.accounting.costCenters.findAll.query({
         ...(this.branchId ? { branchId: this.branchId } : {}),
@@ -325,9 +377,6 @@ export class CostCentersManagementComponent implements OnInit {
         summary: this.translate.instant('ERROR'),
         detail: error.message,
       });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
     }
   }
 
@@ -462,7 +511,8 @@ export class CostCentersManagementComponent implements OnInit {
       });
 
       this.hideDialog();
-      await this.loadCostCenters();
+        this.baseTable?.reload();
+        await this.loadTree();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -486,7 +536,8 @@ export class CostCentersManagementComponent implements OnInit {
         summary: this.translate.instant('SUCCESS'),
         detail: this.translate.instant('ACCOUNTING.COST_CENTERS.DELETED'),
       });
-      await this.loadCostCenters();
+        this.baseTable?.reload();
+        await this.loadTree();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',

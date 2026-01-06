@@ -1,0 +1,234 @@
+<div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <div class="flex justify-between items-center mb-4">
+    <div class="flex items-center gap-2">
+      <h2 class="text-xl font-bold">{{ 'BILLING.BILLING_CYCLES.TITLE' | translate }}</h2>
+      <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+    </div>
+    <p-button
+      [label]="'BILLING.BILLING_CYCLES.NEW_CYCLE' | translate"
+      icon="pi pi-plus"
+      (click)="openNewCycle()">
+    </p-button>
+  </div>
+
+  <p-table [value]="cycles" [loading]="loading" [paginator]="true" [rows]="20" styleClass="p-datatable-sm">
+    <ng-template pTemplate="header">
+      <tr class="bg-surface-50 dark:bg-surface-900/20 text-surface-900">
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.CODE' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.NAME' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.START_DATE' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.END_DATE' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.STATUS' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.INVOICES' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.TOTAL' | translate }}</th>
+        <th>{{ 'BILLING.BILLING_CYCLES.TABLE.ACTIONS' | translate }}</th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-cycle>
+      <tr class="hover:bg-surface-50 dark:hover:bg-surface-900/10 text-surface-900">
+        <td class="font-semibold">{{ cycle.cycleCode }}</td>
+        <td>{{ cycle.cycleName || '-' }}</td>
+        <td>{{ cycle.startDate | date: 'shortDate' }}</td>
+        <td>{{ cycle.endDate | date: 'shortDate' }}</td>
+        <td>
+          <span [class]="'px-2 py-1 rounded text-xs font-semibold ' + getStatusClass(cycle.status)">
+            {{ getStatusLabel(cycle.status) | translate }}
+          </span>
+        </td>
+        <td>{{ getInvoiceCount(cycle) }}</td>
+        <td class="font-semibold">{{ getInvoiceTotal(cycle) | number: '1.2-2' }} YER</td>
+        <td>
+          <div class="flex gap-1">
+            <p-button
+              icon="pi pi-pencil"
+              styleClass="p-button-rounded p-button-text p-button-sm"
+              [pTooltip]="'COMMON.EDIT' | translate"
+              (click)="editCycle(cycle)">
+            </p-button>
+            <p-button
+              *ngIf="cycle.status === 'reading'"
+              icon="pi pi-file-plus"
+              styleClass="p-button-rounded p-button-text p-button-sm p-button-success"
+              [pTooltip]="'BILLING.BILLING_CYCLES.GENERATE_PREINVOICES' | translate"
+              (click)="generatePreInvoices(cycle)">
+            </p-button>
+            <p-button
+              *ngIf="cycle.status === 'reading'"
+              icon="pi pi-arrow-right"
+              styleClass="p-button-rounded p-button-text p-button-sm p-button-info"
+              [pTooltip]="'BILLING.BILLING_CYCLES.MOVE_TO_BILLING' | translate"
+              (click)="moveToBilling(cycle)">
+            </p-button>
+            <p-button
+              *ngIf="cycle.status === 'billing'"
+              icon="pi pi-file-export"
+              styleClass="p-button-rounded p-button-text p-button-sm p-button-success"
+              [pTooltip]="'BILLING.BILLING_CYCLES.GENERATE_INVOICES' | translate"
+              (click)="generateInvoices(cycle)">
+            </p-button>
+            <p-button
+              *ngIf="cycle.status === 'billing'"
+              icon="pi pi-check"
+              styleClass="p-button-rounded p-button-text p-button-sm p-button-success"
+              [pTooltip]="'BILLING.BILLING_CYCLES.CLOSE_CYCLE' | translate"
+              (click)="closeCycle(cycle)">
+            </p-button>
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td colspan="8" class="text-center py-8 text-surface-500">
+          {{ 'BILLING.BILLING_CYCLES.NO_DATA' | translate }}
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+
+  <!-- Cycle Form Dialog -->
+  <p-dialog
+    [(visible)]="cycleDialog"
+    [header]="(selectedCycle ? ('BILLING.BILLING_CYCLES.EDIT_CYCLE' | translate) : ('BILLING.BILLING_CYCLES.NEW_CYCLE' | translate))"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '800px' }"
+    [contentStyle]="{ overflow: 'auto' }"
+    (onHide)="selectedCycle = null">
+    <form class="p-fluid space-y-6" (ngSubmit)="saveCycle()">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.CODE' | translate }} *
+          </label>
+          <input
+            pInputText
+            [(ngModel)]="cycleForm.cycleCode"
+            [name]="'cycleCode'"
+            class="w-full"
+            [disabled]="!!selectedCycle"
+            required>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.NAME' | translate }}
+          </label>
+          <input
+            pInputText
+            [(ngModel)]="cycleForm.cycleName"
+            [name]="'cycleName'"
+            class="w-full">
+        </div>
+      </div>
+
+      <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+        {{ 'BILLING.BILLING_CYCLES.FORM.PERIOD' | translate }}
+      </h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.START_DATE' | translate }} *
+          </label>
+          <p-datepicker
+            [(ngModel)]="cycleForm.startDate"
+            [name]="'startDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full">
+          </p-datepicker>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.END_DATE' | translate }} *
+          </label>
+          <p-datepicker
+            [(ngModel)]="cycleForm.endDate"
+            [name]="'endDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full">
+          </p-datepicker>
+        </div>
+      </div>
+
+      <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+        {{ 'BILLING.BILLING_CYCLES.FORM.READING_PERIOD' | translate }}
+      </h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.READING_START_DATE' | translate }}
+          </label>
+          <p-datepicker
+            [(ngModel)]="cycleForm.readingStartDate"
+            [name]="'readingStartDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full">
+          </p-datepicker>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.READING_END_DATE' | translate }}
+          </label>
+          <p-datepicker
+            [(ngModel)]="cycleForm.readingEndDate"
+            [name]="'readingEndDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full">
+          </p-datepicker>
+        </div>
+      </div>
+
+      <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+        {{ 'BILLING.BILLING_CYCLES.FORM.BILLING_DATES' | translate }}
+      </h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.BILLING_DATE' | translate }}
+          </label>
+          <p-datepicker
+            [(ngModel)]="cycleForm.billingDate"
+            [name]="'billingDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full">
+          </p-datepicker>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.BILLING_CYCLES.FORM.DUE_DATE' | translate }}
+          </label>
+          <p-datepicker
+            [(ngModel)]="cycleForm.dueDate"
+            [name]="'dueDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full">
+          </p-datepicker>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-4">
+        <p-button
+          type="button"
+          [label]="'COMMON.CANCEL' | translate"
+          icon="pi pi-times"
+          styleClass="p-button-text"
+          (click)="cycleDialog = false">
+        </p-button>
+        <p-button
+          type="submit"
+          [label]="'COMMON.SAVE' | translate"
+          icon="pi pi-check"
+          [disabled]="!cycleForm.cycleCode || !cycleForm.startDate || !cycleForm.endDate">
+        </p-button>
+      </div>
+    </form>
+  </p-dialog>
+</div>
+

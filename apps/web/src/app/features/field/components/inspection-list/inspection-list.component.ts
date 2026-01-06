@@ -1,23 +1,17 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { Select } from 'primeng/select';
-import { TooltipModule } from 'primeng/tooltip';
-import { TagModule } from 'primeng/tag';
-import { DatePickerModule } from 'primeng/datepicker';
-import { CardModule } from 'primeng/card';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
 import { InspectionFormComponent } from '../inspection-form/inspection-form.component';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent } from '../../../../shared/components/base-table/base-table.component';
+import { BaseTableConfig } from '../../../../shared/components/base-table/base-table.types';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -28,18 +22,11 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
     ButtonModule,
     DialogModule,
-    InputTextModule,
-    Select,
     FormsModule,
-    TooltipModule,
-    TagModule,
-    DatePickerModule,
-    CardModule,
     InspectionFormComponent,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './inspection-list.component.html',
@@ -54,70 +41,166 @@ export class InspectionListComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
-  inspections: any[] = [];
-  loading = false;
   formDialogVisible = false;
   currentInspection: any = null;
-  selectedStatus: string | null = null;
-  selectedType: string | null = null;
-  startDate: Date | null = null;
-  endDate: Date | null = null;
-  searchTerm = '';
 
-  statuses: any[] = [];
-  types: any[] = [];
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
-    this.initOptions();
-    await this.loadInspections();
+    this.initTableConfig();
+    this.cdr.detectChanges();
   }
 
-  initOptions() {
-    this.statuses = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.INSPECTIONS.STATUS.PENDING'), value: 'pending' },
-      { label: this.translate.instant('FIELD.INSPECTIONS.STATUS.PASSED'), value: 'passed' },
-      { label: this.translate.instant('FIELD.INSPECTIONS.STATUS.FAILED'), value: 'failed' },
-      { label: this.translate.instant('FIELD.INSPECTIONS.STATUS.CONDITIONAL'), value: 'conditional' },
-    ];
-
-    this.types = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.INSPECTIONS.TYPE.QUALITY'), value: 'quality' },
-      { label: this.translate.instant('FIELD.INSPECTIONS.TYPE.SAFETY'), value: 'safety' },
-      { label: this.translate.instant('FIELD.INSPECTIONS.TYPE.COMPLETION'), value: 'completion' },
-    ];
-  }
-
-  async loadInspections() {
-    this.loading = true;
-    try {
-      const result = await this.trpc.client.field.inspections.findAll.query({
-        status: this.selectedStatus || undefined,
-        inspectionType: this.selectedType || undefined,
-        searchTerm: this.searchTerm || undefined,
-      });
-      this.inspections = result || [];
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      console.error('Error loading inspections:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('FIELD.INSPECTIONS.ERRORS.LOAD_FAILED'),
-        detail: error.message || 'Unknown error',
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
-  }
-
-  onFilterChange() {
-    this.loadInspections();
-  }
-
-  onSearch() {
-    this.loadInspections();
+  initTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-check-circle',
+        title: 'FIELD.INSPECTIONS.TITLE',
+        subtitle: 'FIELD.INSPECTIONS.SUBTITLE',
+        addButton: {
+          label: 'FIELD.INSPECTIONS.ADD_NEW',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        { field: 'inspectionNumber', header: 'FIELD.INSPECTIONS.TABLE.INSPECTION_NUMBER', type: 'text', sortable: true },
+        {
+          field: 'operation',
+          header: 'FIELD.INSPECTIONS.TABLE.OPERATION',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            return row.operation?.operationNumber || '-';
+          },
+        },
+        {
+          field: 'inspectionType',
+          header: 'FIELD.INSPECTIONS.TABLE.TYPE',
+          type: 'custom',
+          sortable: true,
+          template: ((translate: TranslateService) => (row: any) => {
+            return translate.instant('FIELD.INSPECTIONS.TYPE.' + row.inspectionType.toUpperCase());
+          })(this.translate),
+        },
+        {
+          field: 'inspector',
+          header: 'FIELD.INSPECTIONS.TABLE.INSPECTOR',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            return row.inspector?.name || '-';
+          },
+        },
+        {
+          field: 'inspectionDate',
+          header: 'FIELD.INSPECTIONS.TABLE.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'status',
+          header: 'FIELD.INSPECTIONS.TABLE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => 'FIELD.INSPECTIONS.STATUS.' + value.toUpperCase(),
+          tagSeverity: (value: any) => this.getStatusSeverity(value),
+        },
+        {
+          field: 'overallScore',
+          header: 'FIELD.INSPECTIONS.TABLE.SCORE',
+          type: 'text',
+          sortable: false,
+          format: (value: any) => value || '-',
+        },
+      ],
+      filters: [
+        {
+          field: 'searchTerm',
+          type: 'text',
+          label: 'COMMON.SEARCH',
+          placeholder: 'FIELD.INSPECTIONS.SEARCH_PLACEHOLDER',
+          icon: 'pi pi-search',
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'FIELD.INSPECTIONS.TABLE.STATUS',
+          placeholder: 'COMMON.ALL',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.INSPECTIONS.STATUS.PENDING', value: 'pending' },
+            { label: 'FIELD.INSPECTIONS.STATUS.PASSED', value: 'passed' },
+            { label: 'FIELD.INSPECTIONS.STATUS.FAILED', value: 'failed' },
+            { label: 'FIELD.INSPECTIONS.STATUS.CONDITIONAL', value: 'conditional' },
+          ],
+        },
+        {
+          field: 'inspectionType',
+          type: 'select',
+          label: 'FIELD.INSPECTIONS.TABLE.TYPE',
+          placeholder: 'COMMON.ALL',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.INSPECTIONS.TYPE.QUALITY', value: 'quality' },
+            { label: 'FIELD.INSPECTIONS.TYPE.SAFETY', value: 'safety' },
+            { label: 'FIELD.INSPECTIONS.TYPE.COMPLETION', value: 'completion' },
+          ],
+        },
+        {
+          field: 'inspectionDate',
+          type: 'daterange',
+          label: 'FIELD.INSPECTIONS.TABLE.DATE',
+          placeholder: 'COMMON.SELECT_DATE',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'FIELD.INSPECTIONS.ACTIONS.VIEW',
+          handler: (row: any) => this.viewInspection(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'FIELD.INSPECTIONS.ACTIONS.APPROVE',
+          handler: (row: any) => this.approveInspection(row),
+          visible: (row: any) => row.status === 'pending',
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-times',
+          severity: 'danger',
+          tooltip: 'FIELD.INSPECTIONS.ACTIONS.REJECT',
+          handler: (row: any) => this.rejectInspection(row),
+          visible: (row: any) => row.status === 'pending',
+        },
+      ],
+      apiQuery: async (params: any) => {
+        // API returns array, so we need to adapt it
+        const result = await this.trpc.client.field.inspections.findAll.query({
+          status: params.status || undefined,
+          inspectionType: params.inspectionType || undefined,
+          searchTerm: params.searchTerm || undefined,
+        });
+        
+        // Adapt array response to { items, total } format
+        const items = Array.isArray(result) ? result : [];
+        return {
+          items,
+          total: items.length,
+        };
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50],
+      },
+      emptyMessage: 'FIELD.INSPECTIONS.NO_INSPECTIONS',
+    };
   }
 
   openNew() {
@@ -144,7 +227,9 @@ export class InspectionListComponent implements OnInit {
             summary: this.translate.instant('FIELD.INSPECTIONS.SUCCESS'),
             detail: this.translate.instant('FIELD.INSPECTIONS.APPROVED_SUCCESS'),
           });
-          await this.loadInspections();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -172,7 +257,9 @@ export class InspectionListComponent implements OnInit {
             summary: this.translate.instant('FIELD.INSPECTIONS.SUCCESS'),
             detail: this.translate.instant('FIELD.INSPECTIONS.REJECTED_SUCCESS'),
           });
-          await this.loadInspections();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -199,11 +286,12 @@ export class InspectionListComponent implements OnInit {
 
   onFormSaved() {
     this.formDialogVisible = false;
-    this.loadInspections();
+    if (this.baseTable) {
+      this.baseTable.reload();
+    }
   }
 
   onFormCancelled() {
     this.formDialogVisible = false;
   }
 }
-

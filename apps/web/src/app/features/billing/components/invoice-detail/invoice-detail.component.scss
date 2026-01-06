@@ -1,0 +1,9 @@
+// Invoice Detail Component Styles
+
+@media print {
+  .p-button,
+  app-screen-info-dialog {
+    display: none !important;
+  }
+}
+

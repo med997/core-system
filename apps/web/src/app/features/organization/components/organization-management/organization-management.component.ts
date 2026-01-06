@@ -1,9 +1,8 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -16,8 +15,9 @@ import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-organization-management',
@@ -27,7 +27,6 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     FormsModule,
     CardModule,
     ButtonModule,
-    TableModule,
     TabsModule,
     DialogModule,
     InputTextModule,
@@ -39,24 +38,12 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     ToastModule,
     TranslateModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <div class="flex items-center gap-2">
-          <h2 class="text-2xl font-bold">{{ 'ORGANIZATION.TITLE' | translate }}</h2>
-          <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        </div>
-        <p-button
-          [label]="'ORGANIZATION.NEW_BUSINESS' | translate"
-          icon="pi pi-plus"
-          (click)="openBusinessDialog()"
-        ></p-button>
-      </div>
 
       <p-tabs [value]="activeTab" (valueChange)="onTabChange($event)">
         <p-tablist>
@@ -67,56 +54,7 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
         <p-tabpanels>
           <!-- Businesses Tab -->
           <p-tabpanel value="0">
-            <p-table [value]="businesses || []" styleClass="p-datatable-sm" [loading]="loading">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 120px">{{ 'ORGANIZATION.CODE' | translate }}</th>
-                  <th>{{ 'ORGANIZATION.NAME' | translate }}</th>
-                  <th style="width: 120px">{{ 'ORGANIZATION.CITY' | translate }}</th>
-                  <th style="width: 100px">{{ 'ORGANIZATION.BRANCHES' | translate }}</th>
-                  <th style="width: 100px">{{ 'ORGANIZATION.STATUS' | translate }}</th>
-                  <th style="width: 150px">{{ 'ORGANIZATION.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-business>
-                <tr>
-                  <td class="font-mono text-sm">{{ business.code }}</td>
-                  <td class="font-semibold">{{ business.nameAr }}</td>
-                  <td>{{ business.city || '-' }}</td>
-                  <td class="text-center">{{ business.branches?.length || 0 }}</td>
-                  <td>
-                    <span
-                      [class]="
-                        'px-2 py-1 rounded text-xs font-semibold ' +
-                        (business.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')
-                      "
-                    >
-                      {{ business.isActive ? ('ORGANIZATION.ACTIVE' | translate) : ('ORGANIZATION.INACTIVE' | translate) }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="flex gap-2">
-                      <p-button
-                        icon="pi pi-eye"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="viewBusiness(business)"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-pencil"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="editBusiness(business)"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-sitemap"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="viewBusinessTree(business)"
-                        [title]="'ORGANIZATION.VIEW_TREE' | translate"
-                      ></p-button>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #businessesTable [config]="businessesTableConfig"></app-base-table>
           </p-tabpanel>
 
           <!-- Branches Tab -->
@@ -129,7 +67,7 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
                 optionLabel="nameAr"
                 optionValue="id"
                 [showClear]="true"
-                (selectionChange)="loadBranches()"
+                (selectionChange)="onBusinessFilterChange()"
               ></p-select>
               <p-button
                 [label]="'ORGANIZATION.NEW_BRANCH' | translate"
@@ -139,52 +77,7 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
               ></p-button>
             </div>
 
-            <p-table [value]="branches || []" styleClass="p-datatable-sm" [loading]="loadingBranches">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 120px">{{ 'ORGANIZATION.CODE' | translate }}</th>
-                  <th>{{ 'ORGANIZATION.NAME' | translate }}</th>
-                  <th>{{ 'ORGANIZATION.BUSINESS' | translate }}</th>
-                  <th style="width: 120px">{{ 'ORGANIZATION.REGION' | translate }}</th>
-                  <th style="width: 100px">{{ 'ORGANIZATION.STATIONS' | translate }}</th>
-                  <th style="width: 100px">{{ 'ORGANIZATION.STATUS' | translate }}</th>
-                  <th style="width: 150px">{{ 'ORGANIZATION.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-branch>
-                <tr>
-                  <td class="font-mono text-sm">{{ branch.code }}</td>
-                  <td class="font-semibold">{{ branch.nameAr }}</td>
-                  <td>{{ branch.business?.nameAr || branch.business?.name }}</td>
-                  <td>{{ branch.region || '-' }}</td>
-                  <td class="text-center">{{ branch.stations?.length || 0 }}</td>
-                  <td>
-                    <span
-                      [class]="
-                        'px-2 py-1 rounded text-xs font-semibold ' +
-                        (branch.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')
-                      "
-                    >
-                      {{ branch.isActive ? ('ORGANIZATION.ACTIVE' | translate) : ('ORGANIZATION.INACTIVE' | translate) }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="flex gap-2">
-                      <p-button
-                        icon="pi pi-eye"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="viewBranch(branch)"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-pencil"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="editBranch(branch)"
-                      ></p-button>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #branchesTable [config]="branchesTableConfig"></app-base-table>
           </p-tabpanel>
 
           <!-- Organization Tree Tab -->
@@ -395,6 +288,9 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `,
 })
 export class OrganizationManagementComponent implements OnInit {
+  @ViewChild('businessesTable') businessesTable!: BaseTableComponent;
+  @ViewChild('branchesTable') branchesTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['organization-business'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -412,9 +308,11 @@ export class OrganizationManagementComponent implements OnInit {
   activeTab: number = 0;
 
   // Loading states
-  loading = false;
-  loadingBranches = false;
   saving = false;
+
+  // Table configs
+  businessesTableConfig!: BaseTableConfig;
+  branchesTableConfig!: BaseTableConfig;
 
   // Dialogs
   businessDialog = false;
@@ -460,45 +358,245 @@ export class OrganizationManagementComponent implements OnInit {
   };
 
   async ngOnInit() {
-    await Promise.all([this.loadBusinesses(), this.loadBranches()]);
+    this.initializeTableConfigs();
   }
 
-  async loadBusinesses() {
-    this.loading = true;
-    try {
-      // Use companiesFindAll (aliased to businessesFindAll for backward compatibility)
-      this.businesses = await this.trpc.client.organization.companiesFindAll.query();
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfigs() {
+    // Businesses table config
+    this.businessesTableConfig = {
+      header: {
+        icon: 'pi pi-building',
+        title: 'ORGANIZATION.BUSINESSES',
+        subtitle: '',
+        addButton: {
+          label: 'ORGANIZATION.NEW_BUSINESS',
+          handler: () => this.openBusinessDialog(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'ORGANIZATION.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'nameAr',
+          header: 'ORGANIZATION.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'city',
+          header: 'ORGANIZATION.CITY',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'branches',
+          header: 'ORGANIZATION.BRANCHES',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => (row.branches?.length || 0).toString(),
+        },
+        {
+          field: 'isActive',
+          header: 'ORGANIZATION.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => value ? 'success' : 'danger',
+        },
+      ],
+      filters: [
+        {
+          field: 'search',
+          type: 'text',
+          label: 'ORGANIZATION.SEARCH',
+          placeholder: 'ORGANIZATION.SEARCH_PLACEHOLDER',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'ORGANIZATION.VIEW',
+          handler: (row: any) => this.viewBusiness(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'ORGANIZATION.EDIT',
+          handler: (row: any) => this.editBusiness(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-sitemap',
+          severity: 'info',
+          tooltip: 'ORGANIZATION.VIEW_TREE',
+          handler: (row: any) => this.viewBusinessTree(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.organization.companiesFindAll.query({});
+          this.businesses = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.businesses || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.businesses?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ORGANIZATION.NO_BUSINESSES',
+    };
+
+    // Branches table config
+    this.branchesTableConfig = {
+      header: {
+        icon: 'pi pi-sitemap',
+        title: 'ORGANIZATION.BRANCHES',
+        subtitle: '',
+        addButton: {
+          label: 'ORGANIZATION.NEW_BRANCH',
+          handler: () => this.openBranchDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'ORGANIZATION.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'nameAr',
+          header: 'ORGANIZATION.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'business',
+          header: 'ORGANIZATION.BUSINESS',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.business?.nameAr || row.business?.name || '-',
+        },
+        {
+          field: 'region',
+          header: 'ORGANIZATION.REGION',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'stations',
+          header: 'ORGANIZATION.STATIONS',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => (row.stations?.length || 0).toString(),
+        },
+        {
+          field: 'isActive',
+          header: 'ORGANIZATION.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => value ? 'success' : 'danger',
+        },
+      ],
+      filters: [
+        {
+          field: 'businessId',
+          type: 'select',
+          label: 'ORGANIZATION.BUSINESS',
+          placeholder: 'ORGANIZATION.FILTER_BY_BUSINESS',
+          options: [],
+        },
+        {
+          field: 'search',
+          type: 'text',
+          label: 'ORGANIZATION.SEARCH',
+          placeholder: 'ORGANIZATION.SEARCH_PLACEHOLDER',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'ORGANIZATION.VIEW',
+          handler: (row: any) => this.viewBranch(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'ORGANIZATION.EDIT',
+          handler: (row: any) => this.editBranch(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const input: any = {
+            businessId: params.businessId || this.selectedBusiness || undefined,
+            search: params.search || undefined,
+          };
+          const result = await this.trpc.client.organization.branchesFindAll.query(input);
+          this.branches = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.branches || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.branches?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ORGANIZATION.NO_BRANCHES',
+    };
+
+    // Update branches filter options when businesses are loaded
+    this.loadBusinessesForFilter();
+    this.cdr.detectChanges();
   }
 
-  async loadBranches() {
-    this.loadingBranches = true;
+  async loadBusinessesForFilter() {
     try {
-      const input: any = {};
-      if (this.selectedBusiness) {
-        input.businessId = this.selectedBusiness;
+      const result = await this.trpc.client.organization.companiesFindAll.query();
+      this.businesses = Array.isArray(result) ? result : (result?.items || result || []);
+      if (this.branchesTableConfig?.filters && this.businesses) {
+        const businessFilter = this.branchesTableConfig.filters.find(f => f.field === 'businessId');
+        if (businessFilter) {
+          businessFilter.options = this.businesses.map((b: any) => ({
+            label: b.nameAr || b.name,
+            value: b.id,
+          }));
+        }
       }
-      this.branches = await this.trpc.client.organization.branchesFindAll.query(input);
       this.cdr.detectChanges();
     } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loadingBranches = false;
-      this.cdr.detectChanges();
+      console.error('Error loading businesses for filter:', error);
     }
   }
 
@@ -604,7 +702,8 @@ export class OrganizationManagementComponent implements OnInit {
       });
 
       this.businessDialog = false;
-      await this.loadBusinesses();
+      this.businessesTable?.reload();
+      await this.loadBusinessesForFilter();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -676,7 +775,7 @@ export class OrganizationManagementComponent implements OnInit {
       });
 
       this.branchDialog = false;
-      await this.loadBranches();
+      this.branchesTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -696,6 +795,11 @@ export class OrganizationManagementComponent implements OnInit {
   viewBranch(branch: any) {
     // TODO: Open detail dialog
     console.log('View branch:', branch);
+  }
+
+  onBusinessFilterChange() {
+    // Filter value is handled by BaseTableComponent internally
+    this.branchesTable?.reload();
   }
 
   onTabChange(value: string | number | undefined) {

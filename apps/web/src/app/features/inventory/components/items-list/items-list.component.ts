@@ -1,8 +1,6 @@
-import { Component, OnInit, ChangeDetectorRef, inject, OnDestroy } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
-import { ToolbarModule } from 'primeng/toolbar';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
@@ -17,17 +15,16 @@ import { KpiCardComponent } from '../../../../shared/ui/kpi-card/kpi-card.compon
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-items-list',
   standalone: true,
   imports: [
     CommonModule,
-    TableModule,
     ButtonModule,
-    ToolbarModule,
     ToastModule,
     ConfirmDialogModule,
     DialogModule,
@@ -39,30 +36,11 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     FormsModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   template: `
     <div class="space-y-8 animate-fade-in">
-      <!-- Header -->
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-3 mb-1">
-            <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
-              <i class="pi pi-box text-xl"></i>
-            </div>
-            <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'INVENTORY.ITEMS.TITLE' | translate }}</h1>
-            <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-          </div>
-          <p class="text-surface-500 text-lg ms-14">{{ 'INVENTORY.ITEMS.SUBTITLE' | translate }}</p>
-        </div>
-        <p-button 
-          [label]="'INVENTORY.ITEMS.NEW_ITEM' | translate" 
-          icon="pi pi-plus" 
-          (onClick)="openNew()" 
-          styleClass="p-button-primary shadow-lg shadow-primary-500/20">
-        </p-button>
-      </div>
-
       <!-- KPI Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <app-kpi-card 
@@ -86,130 +64,8 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
         ></app-kpi-card>
       </div>
 
-      <!-- Table Card -->
-      <div class="glass-panel rounded-2xl p-6 border border-surface-200/50">
-        <p-toolbar>
-          <div class="p-toolbar-group-left">
-            <p-button 
-              icon="pi pi-search" 
-              [text]="true" 
-              (onClick)="toggleSearch()">
-            </p-button>
-          </div>
-        </p-toolbar>
-
-        <div *ngIf="showSearch" class="mb-4 p-4 bg-surface-50 rounded-lg">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input 
-              type="text" 
-              pInputText 
-              [(ngModel)]="searchText"
-              [placeholder]="'INVENTORY.ITEMS.SEARCH_PLACEHOLDER' | translate"
-              (input)="onSearch()"
-              class="w-full">
-            <p-select 
-              [options]="categoryOptions" 
-              [(ngModel)]="selectedCategory"
-              [placeholder]="'INVENTORY.ITEMS.FILTER_CATEGORY' | translate"
-              onSearch($event)
-              [showClear]="true"
-              optionLabel="label"
-              optionValue="value">
-            </p-select>
-            <p-checkbox 
-              [(ngModel)]="activeOnly"
-              onSearch($event)
-              [binary]="true">
-              {{ 'INVENTORY.ITEMS.ACTIVE_ONLY' | translate }}
-            </p-checkbox>
-          </div>
-        </div>
-
-        <p-table 
-          [value]="filteredItems" 
-          [tableStyle]="{ 'min-width': '50rem' }" 
-          styleClass="p-datatable-sm"
-          [loading]="loading">
-          
-          <ng-template pTemplate="header">
-            <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
-              <th class="p-4 font-semibold">{{ 'INVENTORY.ITEMS.TABLE.CODE' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.ITEMS.TABLE.NAME' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.ITEMS.TABLE.CATEGORY' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.ITEMS.TABLE.UNIT' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.ITEMS.TABLE.STOCK' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.ITEMS.TABLE.STATUS' | translate }}</th>
-              <th class="p-4 font-semibold text-end">{{ 'INVENTORY.ITEMS.TABLE.ACTIONS' | translate }}</th>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="body" let-item>
-            <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0 group">
-              <td class="p-4">
-                <div class="font-mono text-sm text-surface-600">{{ item.code }}</div>
-              </td>
-              <td class="p-4">
-                <div class="font-bold text-surface-900">{{ item.name }}</div>
-                <div *ngIf="item.nameEn" class="text-xs text-surface-400">{{ item.nameEn }}</div>
-              </td>
-              <td class="p-4">
-                <span class="text-sm text-surface-600">{{ item.category?.name || '-' }}</span>
-              </td>
-              <td class="p-4">
-                <span class="text-sm text-surface-600">{{ item.unit?.name || '-' }}</span>
-              </td>
-              <td class="p-4">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-semibold">{{ getTotalStock(item) }}</span>
-                  <span *ngIf="isLowStock(item)" class="text-xs text-amber-600">
-                    <i class="pi pi-exclamation-triangle"></i>
-                  </span>
-                </div>
-              </td>
-              <td class="p-4">
-                <span 
-                  [class]="item.isActive ? 'bg-success-50 text-success-700 border-success-200' : 'bg-surface-100 text-surface-600 border-surface-200'"
-                  class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border">
-                  {{ item.isActive ? ('INVENTORY.ITEMS.STATUS.ACTIVE' | translate) : ('INVENTORY.ITEMS.STATUS.INACTIVE' | translate) }}
-                </span>
-              </td>
-              <td class="p-4 text-end">
-                <button 
-                  (click)="editItem(item)" 
-                  class="p-2 text-surface-400 hover:text-primary-600 transition-colors opacity-0 group-hover:opacity-100">
-                  <i class="pi pi-pencil"></i>
-                </button>
-                <button 
-                  (click)="deleteItem(item)" 
-                  class="p-2 text-surface-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100 ms-2">
-                  <i class="pi pi-trash"></i>
-                </button>
-              </td>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="emptymessage">
-            <tr>
-              <td colspan="7" class="py-12 text-center text-surface-500">
-                <div class="flex flex-col items-center">
-                  <div class="w-16 h-16 bg-surface-100 rounded-full flex items-center justify-center mb-4 text-surface-300">
-                    <i class="pi pi-inbox text-3xl"></i>
-                  </div>
-                  <p class="font-medium text-lg text-surface-600">{{ 'INVENTORY.ITEMS.TABLE.EMPTY_TITLE' | translate }}</p>
-                  <p class="text-sm mt-1">{{ 'INVENTORY.ITEMS.TABLE.EMPTY_DESC' | translate }}</p>
-                  <p-button 
-                    [label]="'INVENTORY.ITEMS.TABLE.CREATE_BUTTON' | translate" 
-                    icon="pi pi-plus" 
-                    (onClick)="openNew()" 
-                    [text]="true" 
-                    styleClass="mt-2 text-primary-600">
-                  </p-button>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
+      <!-- Base Table Component -->
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <!-- Item Dialog -->
       <p-dialog 
@@ -305,20 +161,19 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `
 })
 export class ItemsListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['inventory-items'];
   items: any[] = [];
-  filteredItems: any[] = [];
   loading = false;
   dialogVisible = false;
   currentItem: any = {};
-  showSearch = false;
-  searchText = '';
-  selectedCategory: string | null = null;
-  activeOnly = false;
   categories: any[] = [];
   units: any[] = [];
   categoryOptions: any[] = [];
   unitOptions: any[] = [];
+
+  tableConfig!: BaseTableConfig;
 
   constructor(
     private trpc: TrpcService,
@@ -336,39 +191,161 @@ export class ItemsListComponent implements OnInit {
     this.subscriptions.add(
       this.contextService.context$.subscribe(context => {
         // Reload data when business context changes
-        this.loadItems();
+        this.baseTable?.reload();
         this.loadCategories();
         this.loadUnits();
       })
     );
     
     // Initial load
-    await Promise.all([this.loadItems(), this.loadCategories(), this.loadUnits()]);
+    await Promise.all([this.loadCategories(), this.loadUnits()]);
+    this.initializeTableConfig();
   }
 
   ngOnDestroy() {
     this.subscriptions.unsubscribe();
   }
 
-  async loadItems() {
-    try {
-      this.loading = true;
-      const businessId = this.contextService.getCurrentBusinessId();
-      
-      const result = await this.trpc.client.inventory.items.findAll.query({});
-      this.items = result.items || [];
-      this.filteredItems = [...this.items];
-    } catch (error) {
-      console.error('Error loading items:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('INVENTORY.ITEMS.ERROR.LOAD_TITLE'),
-        detail: this.translate.instant('INVENTORY.ITEMS.ERROR.LOAD_MSG'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-box',
+        title: 'INVENTORY.ITEMS.TITLE',
+        subtitle: 'INVENTORY.ITEMS.SUBTITLE',
+        addButton: {
+          label: 'INVENTORY.ITEMS.NEW_ITEM',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'INVENTORY.ITEMS.TABLE.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'INVENTORY.ITEMS.TABLE.NAME',
+          type: 'custom',
+          sortable: true,
+          template: (row: any, field: string) => {
+            if (row.nameEn) {
+              return `${row.name}<br><small class="text-surface-400">${row.nameEn}</small>`;
+            }
+            return row.name;
+          },
+        },
+        {
+          field: 'category',
+          header: 'INVENTORY.ITEMS.TABLE.CATEGORY',
+          type: 'custom',
+          sortable: false,
+          template: (row: any, field: string) => row.category?.name || '-',
+        },
+        {
+          field: 'unit',
+          header: 'INVENTORY.ITEMS.TABLE.UNIT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any, field: string) => row.unit?.name || '-',
+        },
+        {
+          field: 'stock',
+          header: 'INVENTORY.ITEMS.TABLE.STOCK',
+          type: 'custom',
+          sortable: false,
+          template: (row: any, field: string) => {
+            const stock = this.getTotalStock(row);
+            const lowStock = this.isLowStock(row);
+            return `<div class="flex items-center gap-2"><span class="text-sm font-semibold">${stock}</span>${lowStock ? '<span class="text-xs text-amber-600"><i class="pi pi-exclamation-triangle"></i></span>' : ''}</div>`;
+          },
+        },
+        {
+          field: 'isActive',
+          header: 'INVENTORY.ITEMS.TABLE.STATUS',
+          type: 'boolean',
+          sortable: true,
+          tagValueKey: (value: any) => value ? 'INVENTORY.ITEMS.STATUS.ACTIVE' : 'INVENTORY.ITEMS.STATUS.INACTIVE',
+          tagSeverity: (value: any) => value ? 'success' : 'danger',
+        },
+      ],
+      filters: [
+        {
+          field: 'search',
+          type: 'text',
+          label: 'INVENTORY.ITEMS.SEARCH',
+          placeholder: 'INVENTORY.ITEMS.SEARCH_PLACEHOLDER',
+        },
+        {
+          field: 'categoryId',
+          type: 'select',
+          label: 'INVENTORY.ITEMS.FILTER_CATEGORY',
+          placeholder: 'INVENTORY.ITEMS.FILTER_CATEGORY',
+          options: this.categoryOptions,
+        },
+        {
+          field: 'isActive',
+          type: 'select',
+          label: 'INVENTORY.ITEMS.STATUS',
+          placeholder: 'COMMON.ALL',
+          options: [
+            { label: 'INVENTORY.ITEMS.STATUS.ACTIVE', value: true },
+            { label: 'INVENTORY.ITEMS.STATUS.INACTIVE', value: false },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.editItem(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.deleteItem(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {
+            search: params.search || undefined,
+            categoryId: params.categoryId || undefined,
+            isActive: params.isActive !== undefined ? params.isActive : undefined,
+            page: params.page || 1,
+            limit: params.limit || 20,
+          };
+          const result = await this.trpc.client.inventory.items.findAll.query(queryParams);
+          // Update items for KPI calculations
+          this.items = result.items || [];
+          this.cdr.detectChanges(); // Trigger change detection for KPI cards
+          return {
+            items: this.items,
+            total: result?.pagination?.total || this.items.length,
+          };
+        } catch (error) {
+          console.error('Error loading items:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('INVENTORY.ITEMS.ERROR.LOAD_TITLE'),
+            detail: this.translate.instant('INVENTORY.ITEMS.ERROR.LOAD_MSG'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'INVENTORY.ITEMS.TABLE.EMPTY_TITLE',
+    };
+    this.cdr.detectChanges();
   }
 
   async loadCategories() {
@@ -381,6 +358,13 @@ export class ItemsListComponent implements OnInit {
         label: c.name,
         value: c.id,
       }));
+      // Update filter options after categories are loaded
+      if (this.tableConfig) {
+        const categoryFilter = this.tableConfig.filters.find(f => f.field === 'categoryId');
+        if (categoryFilter) {
+          categoryFilter.options = this.categoryOptions;
+        }
+      }
     } catch (error) {
       console.error('Error loading categories:', error);
     }
@@ -419,22 +403,6 @@ export class ItemsListComponent implements OnInit {
     return totalStock <= Number(item.minimumStock || 0);
   }
 
-  toggleSearch() {
-    this.showSearch = !this.showSearch;
-  }
-
-  onSearch() {
-    this.filteredItems = this.items.filter(item => {
-      const matchesSearch = !this.searchText || 
-        item.name?.toLowerCase().includes(this.searchText.toLowerCase()) ||
-        item.code?.toLowerCase().includes(this.searchText.toLowerCase());
-      
-      const matchesCategory = !this.selectedCategory || item.categoryId === this.selectedCategory;
-      const matchesActive = !this.activeOnly || item.isActive;
-
-      return matchesSearch && matchesCategory && matchesActive;
-    });
-  }
 
   openNew() {
     this.currentItem = {
@@ -476,7 +444,7 @@ export class ItemsListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadItems();
+      this.baseTable?.reload();
     } catch (error) {
       console.error('Error saving item:', error);
       this.messageService.add({
@@ -500,7 +468,7 @@ export class ItemsListComponent implements OnInit {
             summary: this.translate.instant('INVENTORY.ITEMS.SUCCESS.DELETED_TITLE'),
             detail: this.translate.instant('INVENTORY.ITEMS.SUCCESS.DELETED_MSG'),
           });
-          await this.loadItems();
+          this.baseTable?.reload();
         } catch (error) {
           console.error('Error deleting item:', error);
           this.messageService.add({

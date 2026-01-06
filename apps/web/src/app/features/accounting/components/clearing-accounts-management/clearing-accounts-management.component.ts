@@ -1,18 +1,18 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { TableModule } from 'primeng/table';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { ToastModule } from 'primeng/toast';
-import { TabsModule } from 'primeng/tabs';
 import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-clearing-accounts-management',
@@ -20,33 +20,20 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     FormsModule,
-    TableModule,
     ButtonModule,
     CardModule,
+    TableModule,
     DialogModule,
     SelectModule,
     ToastModule,
-    TabsModule,
     TranslateModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <div class="flex items-center gap-2">
-          <h2 class="text-2xl font-bold">{{ 'ACCOUNTING.CLEARING_ACCOUNTS.TITLE' | translate }}</h2>
-          <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        </div>
-        <p-button
-          [label]="'ACCOUNTING.CLEARING_ACCOUNTS.CREATE_CLEARING' | translate"
-          icon="pi pi-plus"
-          (click)="openCreateDialog()"
-        ></p-button>
-      </div>
 
       <!-- Summary Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -77,66 +64,7 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
       </div>
 
       <!-- Clearing Accounts Table -->
-      <p-table [value]="clearingAccounts || []" styleClass="p-datatable-sm" [loading]="loading">
-        <ng-template pTemplate="header">
-          <tr>
-            <th style="width: 100px">{{ 'ACCOUNTING.CLEARING_ACCOUNTS.CODE' | translate }}</th>
-            <th>{{ 'ACCOUNTING.CLEARING_ACCOUNTS.NAME' | translate }}</th>
-            <th>{{ 'ACCOUNTING.CLEARING_ACCOUNTS.PERMANENT_ACCOUNT' | translate }}</th>
-            <th class="text-right" style="width: 150px">{{ 'ACCOUNTING.CLEARING_ACCOUNTS.PENDING_DEBIT' | translate }}</th>
-            <th class="text-right" style="width: 150px">{{ 'ACCOUNTING.CLEARING_ACCOUNTS.PENDING_CREDIT' | translate }}</th>
-            <th class="text-right" style="width: 150px">{{ 'ACCOUNTING.CLEARING_ACCOUNTS.NET_BALANCE' | translate }}</th>
-            <th style="width: 150px">{{ 'ACCOUNTING.CLEARING_ACCOUNTS.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-account>
-          <tr>
-            <td class="font-mono text-sm">{{ account.code }}</td>
-            <td class="font-semibold">{{ account.name }}</td>
-            <td>
-              <div *ngIf="account.linkedPermanentAccount" class="text-sm">
-                <div class="font-mono">{{ account.linkedPermanentAccount.code }}</div>
-                <div class="text-gray-600">{{ account.linkedPermanentAccount.name }}</div>
-              </div>
-              <span *ngIf="!account.linkedPermanentAccount" class="text-gray-400">-</span>
-            </td>
-            <td class="text-right font-mono">{{ (account.summary?.pendingDebitTotal || 0) | number: '1.2-2' }}</td>
-            <td class="text-right font-mono">{{ (account.summary?.pendingCreditTotal || 0) | number: '1.2-2' }}</td>
-            <td class="text-right font-mono" [class.text-red-600]="(account.summary?.netBalance || 0) < 0">
-              {{ (account.summary?.netBalance || 0) | number: '1.2-2' }}
-            </td>
-            <td>
-              <div class="flex gap-2">
-                <p-button
-                  icon="pi pi-eye"
-                  styleClass="p-button-text p-button-sm"
-                  (click)="viewAccount(account)"
-                  [title]="'ACCOUNTING.CLEARING_ACCOUNTS.VIEW' | translate"
-                ></p-button>
-                <p-button
-                  icon="pi pi-list"
-                  styleClass="p-button-text p-button-sm"
-                  (click)="viewTransactions(account)"
-                  [title]="'ACCOUNTING.CLEARING_ACCOUNTS.VIEW_TRANSACTIONS' | translate"
-                ></p-button>
-                <p-button
-                  icon="pi pi-sitemap"
-                  styleClass="p-button-text p-button-sm"
-                  (click)="goToReconciliation(account)"
-                  [title]="'ACCOUNTING.CLEARING_ACCOUNTS.RECONCILE' | translate"
-                ></p-button>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td colspan="7" class="text-center py-8 text-gray-500">
-              {{ 'ACCOUNTING.CLEARING_ACCOUNTS.NO_ACCOUNTS' | translate }}
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <!-- Account Details Dialog -->
       <p-dialog
@@ -310,6 +238,8 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `,
 })
 export class ClearingAccountsManagementComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['accounting-clearing-accounts'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -322,7 +252,6 @@ export class ClearingAccountsManagementComponent implements OnInit {
   selectedAccount: any = null;
   selectedPermanentAccountId: string = '';
 
-  loading = false;
   loadingTransactions = false;
   creating = false;
 
@@ -334,43 +263,149 @@ export class ClearingAccountsManagementComponent implements OnInit {
   totalMatched = 0;
   totalReconciled = 0;
 
+  tableConfig!: BaseTableConfig;
+
   async ngOnInit() {
-    await Promise.all([this.loadClearingAccounts(), this.loadPermanentAccounts()]);
+    await this.loadPermanentAccounts();
+    this.initializeTableConfig();
   }
 
-  async loadClearingAccounts() {
-    this.loading = true;
-    try {
-      const accounts = await this.trpc.client.accounting.clearingAccounts.findAll.query({});
-      
-      // Load summary for each account
-      const accountsWithSummary = await Promise.all(
-        accounts.map(async (account: any) => {
-          try {
-            const summary = await this.trpc.client.accounting.clearingAccounts.getBalanceSummary.query({
-              clearingAccountId: account.id,
-            });
-            return { ...account, summary };
-          } catch (error) {
-            return { ...account, summary: null };
-          }
-        })
-      );
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-sitemap',
+        title: 'ACCOUNTING.CLEARING_ACCOUNTS.TITLE',
+        subtitle: '',
+        addButton: {
+          label: 'ACCOUNTING.CLEARING_ACCOUNTS.CREATE_CLEARING',
+          handler: () => this.openCreateDialog(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'ACCOUNTING.CLEARING_ACCOUNTS.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'ACCOUNTING.CLEARING_ACCOUNTS.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'linkedPermanentAccount',
+          header: 'ACCOUNTING.CLEARING_ACCOUNTS.PERMANENT_ACCOUNT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            if (row.linkedPermanentAccount) {
+              return `<div class="text-sm">
+                <div class="font-mono">${row.linkedPermanentAccount.code}</div>
+                <div class="text-gray-600">${row.linkedPermanentAccount.name}</div>
+              </div>`;
+            }
+            return '<span class="text-gray-400">-</span>';
+          },
+        },
+        {
+          field: 'summary',
+          header: 'ACCOUNTING.CLEARING_ACCOUNTS.PENDING_DEBIT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => (row.summary?.pendingDebitTotal || 0).toFixed(2),
+        },
+        {
+          field: 'summary',
+          header: 'ACCOUNTING.CLEARING_ACCOUNTS.PENDING_CREDIT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => (row.summary?.pendingCreditTotal || 0).toFixed(2),
+        },
+        {
+          field: 'summary',
+          header: 'ACCOUNTING.CLEARING_ACCOUNTS.NET_BALANCE',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            const balance = row.summary?.netBalance || 0;
+            const colorClass = balance < 0 ? 'text-red-600' : '';
+            return `<span class="font-mono ${colorClass}">${balance.toFixed(2)}</span>`;
+          },
+        },
+      ],
+      filters: [],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'ACCOUNTING.CLEARING_ACCOUNTS.VIEW',
+          handler: (row: any) => this.viewAccount(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-list',
+          severity: 'info',
+          tooltip: 'ACCOUNTING.CLEARING_ACCOUNTS.VIEW_TRANSACTIONS',
+          handler: (row: any) => this.viewTransactions(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-sitemap',
+          severity: 'info',
+          tooltip: 'ACCOUNTING.CLEARING_ACCOUNTS.RECONCILE',
+          handler: (row: any) => this.goToReconciliation(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const accounts: any = await this.trpc.client.accounting.clearingAccounts.findAll.query({
+            businessId: undefined,
+          });
+          
+          // Load summary for each account
+          const accountsWithSummary = await Promise.all(
+            (Array.isArray(accounts) ? accounts : (accounts?.items || accounts || [])).map(async (account: any) => {
+              try {
+                const summary = await this.trpc.client.accounting.clearingAccounts.getBalanceSummary.query({
+                  clearingAccountId: account.id,
+                });
+                return { ...account, summary };
+              } catch (error) {
+                return { ...account, summary: null };
+              }
+            })
+          );
 
-      this.clearingAccounts = accountsWithSummary;
-      this.calculateTotals();
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+          this.clearingAccounts = accountsWithSummary;
+          this.calculateTotals();
+          this.cdr.detectChanges();
+          
+          return {
+            items: this.clearingAccounts,
+            total: Array.isArray(accounts) ? accounts.length : (accounts?.total || this.clearingAccounts.length),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ACCOUNTING.CLEARING_ACCOUNTS.NO_ACCOUNTS',
+    };
+    this.cdr.detectChanges();
   }
+
 
   async loadPermanentAccounts() {
     try {
@@ -454,7 +489,7 @@ export class ClearingAccountsManagementComponent implements OnInit {
       });
 
       this.showCreateDialog = false;
-      await this.loadClearingAccounts();
+      this.baseTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',

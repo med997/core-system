@@ -1,18 +1,16 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
-import { InputTextModule } from 'primeng/inputtext';
-import { DatePickerModule } from 'primeng/datepicker';
-import { SelectModule } from 'primeng/select';
 import { DialogModule } from 'primeng/dialog';
 import { ToastModule } from 'primeng/toast';
+import { TableModule } from 'primeng/table';
 import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 interface JournalEntry {
   id: string;
@@ -45,81 +43,18 @@ interface JournalEntry {
   imports: [
     CommonModule,
     FormsModule,
-    TableModule,
     ButtonModule,
-    InputTextModule,
-    DatePickerModule,
-    SelectModule,
     DialogModule,
     ToastModule,
+    TableModule,
     TranslateModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <div class="flex items-center gap-2">
-          <h2 class="text-2xl font-bold">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TITLE' | translate }}</h2>
-          <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        </div>
-        <p-button
-          [label]="'ACCOUNTING.JOURNAL_ENTRIES.NEW_ENTRY' | translate"
-          icon="pi pi-plus"
-          (click)="navigateToCreate()"
-        ></p-button>
-      </div>
-
-      <!-- Filters -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 p-4 bg-surface-50 rounded-lg">
-        <div class="flex flex-col">
-          <label class="mb-2 text-sm font-medium">{{ 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.STATUS' | translate }}</label>
-          <p-select
-            [options]="statusOptions"
-            [(ngModel)]="filters.status"
-            [placeholder]="'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.ALL_STATUSES' | translate"
-            (selectionChange)="loadEntries()"
-            [showClear]="true"
-          ></p-select>
-        </div>
-
-        <div class="flex flex-col">
-          <label class="mb-2 text-sm font-medium">{{ 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.DATE_FROM' | translate }}</label>
-          <p-datepicker
-            [(ngModel)]="filters.dateFrom"
-            [showIcon]="true"
-            [showButtonBar]="true"
-            (dateChange)="loadEntries()"
-            dateFormat="yy-mm-dd"
-            [showClear]="true"
-          ></p-datepicker>
-        </div>
-
-        <div class="flex flex-col">
-          <label class="mb-2 text-sm font-medium">{{ 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.DATE_TO' | translate }}</label>
-          <p-datepicker
-            [(ngModel)]="filters.dateTo"
-            [showIcon]="true"
-            [showButtonBar]="true"
-            (dateChange)="loadEntries()"
-            dateFormat="yy-mm-dd"
-            [showClear]="true"
-          ></p-datepicker>
-        </div>
-
-        <div class="flex flex-col">
-          <label class="mb-2 text-sm font-medium">{{ 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.SEARCH' | translate }}</label>
-          <input
-            pInputText
-            [(ngModel)]="filters.search"
-            [placeholder]="'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.SEARCH_PLACEHOLDER' | translate"
-            (input)="onSearchChange()"
-          />
-        </div>
-      </div>
 
       <!-- Summary Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -142,104 +77,7 @@ interface JournalEntry {
       </div>
 
       <!-- Table -->
-      <p-table
-        [value]="entries || []"
-        [loading]="loading"
-        [paginator]="true"
-        [rows]="pageSize"
-        [totalRecords]="totalRecords"
-        [lazy]="true"
-        (onLazyLoad)="onLazyLoad($event)"
-        [rowHover]="true"
-        styleClass="p-datatable-sm"
-        [scrollable]="true"
-        scrollHeight="600px"
-      >
-        <ng-template pTemplate="header">
-          <tr>
-            <th style="width: 120px">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.ENTRY_NUMBER' | translate }}</th>
-            <th style="width: 120px">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.DATE' | translate }}</th>
-            <th>{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.DESCRIPTION' | translate }}</th>
-            <th style="width: 100px">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.STATUS' | translate }}</th>
-            <th style="width: 120px" class="text-right">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.DEBIT' | translate }}</th>
-            <th style="width: 120px" class="text-right">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.CREDIT' | translate }}</th>
-            <th style="width: 100px">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.SOURCE' | translate }}</th>
-            <th style="width: 150px">{{ 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="body" let-entry>
-          <tr [class.bg-yellow-50]="entry.status === 'draft'" [class.bg-red-50]="entry.status === 'void'">
-            <td>
-              <span class="font-mono font-semibold">{{ entry.entryNumber }}</span>
-            </td>
-            <td>{{ entry.entryDate | date: 'shortDate' }}</td>
-            <td>
-              <div class="truncate max-w-md" [title]="entry.description">
-                {{ entry.description || '-' }}
-              </div>
-            </td>
-            <td>
-              <span
-                [class]="
-                  'px-2 py-1 rounded text-xs font-semibold ' +
-                  (entry.status === 'posted'
-                    ? 'bg-green-100 text-green-800'
-                    : entry.status === 'draft'
-                    ? 'bg-yellow-100 text-yellow-800'
-                    : 'bg-red-100 text-red-800')
-                "
-              >
-                {{ 'ACCOUNTING.JOURNAL_ENTRIES.STATUS.' + entry.status.toUpperCase() | translate }}
-              </span>
-            </td>
-            <td class="text-right font-mono">{{ entry.totalDebit | number: '1.2-2' }}</td>
-            <td class="text-right font-mono">{{ entry.totalCredit | number: '1.2-2' }}</td>
-            <td>
-              <span class="text-xs text-gray-600">{{ entry.sourceSystem || 'manual' }}</span>
-            </td>
-            <td>
-              <div class="flex gap-2">
-                <p-button
-                  icon="pi pi-eye"
-                  styleClass="p-button-text p-button-sm"
-                  [title]="'ACCOUNTING.JOURNAL_ENTRIES.VIEW' | translate"
-                  (click)="viewEntry(entry)"
-                ></p-button>
-                <p-button
-                  *ngIf="entry.status === 'draft'"
-                  icon="pi pi-pencil"
-                  styleClass="p-button-text p-button-sm"
-                  [title]="'ACCOUNTING.JOURNAL_ENTRIES.EDIT' | translate"
-                  (click)="editEntry(entry)"
-                ></p-button>
-                <p-button
-                  *ngIf="entry.status === 'draft'"
-                  icon="pi pi-check"
-                  styleClass="p-button-text p-button-sm p-button-success"
-                  [title]="'ACCOUNTING.JOURNAL_ENTRIES.POST' | translate"
-                  (click)="postEntry(entry)"
-                ></p-button>
-                <p-button
-                  *ngIf="entry.status === 'posted'"
-                  icon="pi pi-undo"
-                  styleClass="p-button-text p-button-sm p-button-warning"
-                  [title]="'ACCOUNTING.JOURNAL_ENTRIES.REVERSE' | translate"
-                  (click)="reverseEntry(entry)"
-                ></p-button>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td colspan="8" class="text-center py-8 text-gray-500">
-              {{ 'ACCOUNTING.JOURNAL_ENTRIES.NO_ENTRIES' | translate }}
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <!-- Entry Details Dialog -->
       <p-dialog
@@ -328,20 +166,12 @@ interface JournalEntry {
   `,
 })
 export class JournalEntriesListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['accounting-journal-entries'];
   entries: JournalEntry[] | null = null;
-  loading = false;
   loadingSummary = false;
   totalRecords = 0;
-  pageSize = 20;
-  currentPage = 0;
-
-  filters = {
-    status: null as 'draft' | 'posted' | 'void' | null,
-    dateFrom: null as Date | null,
-    dateTo: null as Date | null,
-    search: '',
-  };
 
   statusOptions = [
     { label: 'Draft', value: 'draft' },
@@ -360,7 +190,7 @@ export class JournalEntriesListComponent implements OnInit {
   showDetailsDialog = false;
   selectedEntry: JournalEntry | null = null;
 
-  searchTimeout: any;
+  tableConfig!: BaseTableConfig;
 
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -368,41 +198,185 @@ export class JournalEntriesListComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
 
   ngOnInit() {
-    this.loadEntries();
+    this.initializeTableConfig();
     this.loadSummary();
   }
 
-  async loadEntries() {
-    this.loading = true;
-    try {
-      const result = await this.trpc.client.journalEntries.findAll.query({
-        status: this.filters.status || undefined,
-        dateFrom: this.filters.dateFrom || undefined,
-        dateTo: this.filters.dateTo || undefined,
-        limit: this.pageSize,
-        offset: this.currentPage * this.pageSize,
-      });
-      this.entries = result.entries as any;
-      this.totalRecords = result.total;
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-book',
+        title: 'ACCOUNTING.JOURNAL_ENTRIES.TITLE',
+        subtitle: '',
+        addButton: {
+          label: 'ACCOUNTING.JOURNAL_ENTRIES.NEW_ENTRY',
+          handler: () => this.navigateToCreate(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'entryNumber',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.ENTRY_NUMBER',
+          type: 'custom',
+          sortable: true,
+          template: (row: any) => `<span class="font-mono font-semibold">${row.entryNumber}</span>`,
+        },
+        {
+          field: 'entryDate',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'description',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.DESCRIPTION',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'status',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              draft: 'warn',
+              posted: 'success',
+              void: 'danger',
+            };
+            return map[value] || 'info';
+          },
+        },
+        {
+          field: 'totalDebit',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.DEBIT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'totalCredit',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.CREDIT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'sourceSystem',
+          header: 'ACCOUNTING.JOURNAL_ENTRIES.TABLE.SOURCE',
+          type: 'text',
+          sortable: false,
+        },
+      ],
+      filters: [
+        {
+          field: 'status',
+          type: 'select',
+          label: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.STATUS',
+          placeholder: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.ALL_STATUSES',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+        {
+          field: 'dateFrom',
+          type: 'date',
+          label: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.DATE_FROM',
+          placeholder: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.DATE_FROM',
+        },
+        {
+          field: 'dateTo',
+          type: 'date',
+          label: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.DATE_TO',
+          placeholder: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.DATE_TO',
+        },
+        {
+          field: 'search',
+          type: 'text',
+          label: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.SEARCH',
+          placeholder: 'ACCOUNTING.JOURNAL_ENTRIES.FILTERS.SEARCH_PLACEHOLDER',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'ACCOUNTING.JOURNAL_ENTRIES.VIEW',
+          handler: (row: any) => this.viewEntry(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'ACCOUNTING.JOURNAL_ENTRIES.EDIT',
+          handler: (row: any) => this.editEntry(row),
+          visible: (row: any) => row.status === 'draft',
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'ACCOUNTING.JOURNAL_ENTRIES.POST',
+          handler: (row: any) => this.postEntry(row),
+          visible: (row: any) => row.status === 'draft',
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-undo',
+          severity: 'warn',
+          tooltip: 'ACCOUNTING.JOURNAL_ENTRIES.REVERSE',
+          handler: (row: any) => this.reverseEntry(row),
+          visible: (row: any) => row.status === 'posted',
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result: any = await this.trpc.client.journalEntries.findAll.query({
+            businessId: undefined,
+            stationId: params.stationId || undefined,
+            status: params.status || undefined,
+            dateFrom: params.dateFrom || undefined,
+            dateTo: params.dateTo || undefined,
+            sourceSystem: params.sourceSystem || undefined,
+            limit: params.limit || 20,
+            offset: (params.page - 1) * (params.limit || 20),
+          });
+          this.entries = result.entries as any;
+          this.totalRecords = result.total;
+          this.cdr.detectChanges();
+          return {
+            items: this.entries || [],
+            total: this.totalRecords,
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ACCOUNTING.JOURNAL_ENTRIES.NO_ENTRIES',
+    };
+    this.cdr.detectChanges();
   }
+
 
   async loadSummary() {
     this.loadingSummary = true;
     try {
+      // Get filter values from base table's filter state
+      const dateFrom = this.baseTable?.filterValues['dateFrom'] || undefined;
+      const dateTo = this.baseTable?.filterValues['dateTo'] || undefined;
       const result = await this.trpc.client.journalEntries.summary.query({
-        dateFrom: this.filters.dateFrom || undefined,
-        dateTo: this.filters.dateTo || undefined,
+        dateFrom: dateFrom,
+        dateTo: dateTo,
       });
       this.summary = result as any;
       this.cdr.detectChanges();
@@ -414,20 +388,6 @@ export class JournalEntriesListComponent implements OnInit {
     }
   }
 
-  onLazyLoad(event: any) {
-    this.currentPage = event.first / event.rows;
-    this.loadEntries();
-  }
-
-  onSearchChange() {
-    if (this.searchTimeout) {
-      clearTimeout(this.searchTimeout);
-    }
-    this.searchTimeout = setTimeout(() => {
-      this.currentPage = 0;
-      this.loadEntries();
-    }, 500);
-  }
 
   viewEntry(entry: JournalEntry) {
     this.selectedEntry = entry;
@@ -454,7 +414,7 @@ export class JournalEntriesListComponent implements OnInit {
         summary: this.translate.instant('COMMON.SUCCESS'),
         detail: this.translate.instant('ACCOUNTING.JOURNAL_ENTRIES.POSTED_SUCCESS'),
       });
-      await Promise.all([this.loadEntries(), this.loadSummary()]);
+      await Promise.all([this.baseTable?.reload(), this.loadSummary()]);
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -481,7 +441,7 @@ export class JournalEntriesListComponent implements OnInit {
         summary: this.translate.instant('COMMON.SUCCESS'),
         detail: this.translate.instant('ACCOUNTING.JOURNAL_ENTRIES.REVERSED_SUCCESS'),
       });
-      await Promise.all([this.loadEntries(), this.loadSummary()]);
+      await Promise.all([this.baseTable?.reload(), this.loadSummary()]);
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',

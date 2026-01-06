@@ -10,6 +10,7 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { DatePickerModule } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
+import { TooltipModule } from 'primeng/tooltip';
 import { FormsModule } from '@angular/forms';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { ContextService } from '../../../../core/services/context.service';
@@ -27,6 +28,7 @@ import { ContextService } from '../../../../core/services/context.service';
     InputTextModule,
     DatePickerModule,
     Select,
+    TooltipModule,
     FormsModule,
   ],
   providers: [MessageService],
@@ -127,5 +129,17 @@ export class InvoicesComponent implements OnInit {
       summary: this.translate.instant('BILLING.INFO'),
       detail: 'Print invoice functionality coming soon',
     });
+  }
+
+  getStatusClass(status: string): string {
+    const classes: Record<string, string> = {
+      'draft': 'bg-gray-100 text-gray-800',
+      'issued': 'bg-blue-100 text-blue-800',
+      'paid': 'bg-green-100 text-green-800',
+      'partial': 'bg-yellow-100 text-yellow-800',
+      'overdue': 'bg-red-100 text-red-800',
+      'cancelled': 'bg-gray-100 text-gray-800'
+    };
+    return classes[status] || 'bg-gray-100 text-gray-800';
   }
 }

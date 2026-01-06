@@ -1,17 +1,16 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -20,67 +19,19 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     TranslateModule,
+    ButtonModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
-    ButtonModule,
     DialogModule,
     InputTextModule,
     Select,
     FormsModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   template: `
     <div class="department-list-container">
-      <div class="header">
-        <h2>{{ 'HR.DEPARTMENTS.TITLE' | translate }}</h2>
-        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        <button pButton type="button" icon="pi pi-plus" [label]="'HR.DEPARTMENTS.ADD' | translate" (click)="onAdd()"></button>
-      </div>
-
-      <p-table [value]="departments" [loading]="loading" [paginator]="true" [rows]="10">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'HR.DEPARTMENTS.CODE' | translate }}</th>
-            <th>{{ 'HR.DEPARTMENTS.NAME' | translate }}</th>
-            <th>{{ 'HR.DEPARTMENTS.PARENT' | translate }}</th>
-            <th>{{ 'HR.DEPARTMENTS.MANAGER' | translate }}</th>
-            <th>{{ 'COMMON.STATUS' | translate }}</th>
-            <th>{{ 'COMMON.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-dept>
-          <tr>
-            <td>{{ dept.code }}</td>
-            <td>{{ dept.name }}</td>
-            <td>{{ dept.parent?.name || '-' }}</td>
-            <td>{{ dept.manager ? (dept.manager.firstName + ' ' + dept.manager.lastName) : '-' }}</td>
-            <td>
-              <span [class]="'status-badge status-' + (dept.isActive ? 'active' : 'inactive')">
-                {{ (dept.isActive ? 'COMMON.ACTIVE' : 'COMMON.INACTIVE') | translate }}
-              </span>
-            </td>
-            <td>
-              <button pButton type="button" icon="pi pi-pencil" (click)="onEdit(dept)" class="p-button-text"></button>
-              <button pButton type="button" icon="pi pi-trash" (click)="onDelete(dept)" class="p-button-text p-button-danger"></button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td [attr.colspan]="6" class="py-12 text-center text-slate-500">
-              <div class="flex flex-col items-center">
-                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
-                  <i class="pi pi-building text-3xl"></i>
-                </div>
-                <p class="font-medium text-lg text-slate-600">{{ 'HR.DEPARTMENTS.NO_DATA' | translate }}</p>
-                <p class="text-sm mt-1">{{ 'HR.DEPARTMENTS.NO_DATA_DESC' | translate }}</p>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -211,6 +162,8 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `]
 })
 export class DepartmentListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['hr-departments'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -220,13 +173,25 @@ export class DepartmentListComponent implements OnInit {
 
   departments: any[] = [];
   employees: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentDepartment: any = {};
 
+  tableConfig!: BaseTableConfig;
+
   async ngOnInit() {
-    await this.loadEmployees();
     await this.loadDepartments();
+    await this.loadEmployees();
+    this.initializeTableConfig();
+  }
+
+  async loadDepartments() {
+    try {
+      const result = await this.trpc.client.hr.departments.findAll.query({});
+      this.departments = result || [];
+      this.cdr.detectChanges();
+    } catch (error) {
+      console.error('Error loading departments:', error);
+    }
   }
 
   async loadEmployees() {
@@ -239,22 +204,108 @@ export class DepartmentListComponent implements OnInit {
     }
   }
 
-  async loadDepartments() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.hr.departments.findAll.query({});
-      this.departments = result || [];
-    } catch (error) {
-      console.error('Error loading departments:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('HR.DEPARTMENTS.ERROR_LOADING'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-building',
+        title: 'HR.DEPARTMENTS.TITLE',
+        subtitle: 'HR.DEPARTMENTS.SUBTITLE',
+        addButton: {
+          label: 'HR.DEPARTMENTS.ADD',
+          handler: () => this.onAdd(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'HR.DEPARTMENTS.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'HR.DEPARTMENTS.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'parent',
+          header: 'HR.DEPARTMENTS.PARENT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.parent?.name || '-',
+        },
+        {
+          field: 'manager',
+          header: 'HR.DEPARTMENTS.MANAGER',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.manager ? `${row.manager.firstName} ${row.manager.lastName}` : '-',
+        },
+        {
+          field: 'isActive',
+          header: 'COMMON.STATUS',
+          type: 'boolean',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'isActive',
+          type: 'select',
+          label: 'COMMON.STATUS',
+          placeholder: 'COMMON.STATUS',
+          options: [
+            { label: 'COMMON.ACTIVE', value: true },
+            { label: 'COMMON.INACTIVE', value: false },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.onEdit(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.onDelete(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {};
+          if (params.isActive !== undefined && params.isActive !== null) {
+            queryParams.isActive = params.isActive;
+          }
+          const result = await this.trpc.client.hr.departments.findAll.query(queryParams);
+          return {
+            items: result || [],
+            total: result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading departments:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('HR.DEPARTMENTS.ERROR_LOADING'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50, 100],
+      },
+      emptyMessage: 'HR.DEPARTMENTS.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   onAdd() {
@@ -280,7 +331,7 @@ export class DepartmentListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('HR.DEPARTMENTS.DELETE_SUCCESS'),
           });
-          await this.loadDepartments();
+          this.baseTable?.reload();
         } catch (error) {
           this.messageService.add({
             severity: 'error',
@@ -310,7 +361,7 @@ export class DepartmentListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadDepartments();
+      this.baseTable?.reload();
     } catch (error) {
       this.messageService.add({
         severity: 'error',

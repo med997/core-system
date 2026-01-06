@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardModule } from 'primeng/card';
@@ -16,6 +16,7 @@ import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { OrganizationService } from '../../../../core/organization/organization.service';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-service-catalog-management',
@@ -35,21 +36,12 @@ import { OrganizationService } from '../../../../core/organization/organization.
     CheckboxModule,
     ToastModule,
     TranslateModule,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">{{ 'SERVICE_CATALOG.TITLE' | translate }}</h2>
-        <p-button
-          [label]="'SERVICE_CATALOG.NEW_SERVICE' | translate"
-          icon="pi pi-plus"
-          (click)="openServiceDialog()"
-        ></p-button>
-      </div>
 
       <!-- Filters -->
       <div class="mb-4 flex gap-2 flex-wrap">
@@ -84,72 +76,7 @@ import { OrganizationService } from '../../../../core/organization/organization.
         <p-tabpanels>
           <!-- Services Tab -->
           <p-tabpanel value="0">
-            <p-table [value]="services || []" styleClass="p-datatable-sm" [loading]="loading">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th style="width: 120px">{{ 'SERVICE_CATALOG.CODE' | translate }}</th>
-                  <th>{{ 'SERVICE_CATALOG.NAME' | translate }}</th>
-                  <th style="width: 120px">{{ 'SERVICE_CATALOG.CATEGORY' | translate }}</th>
-                  <th class="text-right" style="width: 120px">{{ 'SERVICE_CATALOG.COST' | translate }}</th>
-                  <th class="text-right" style="width: 120px">{{ 'SERVICE_CATALOG.FEE' | translate }}</th>
-                  <th style="width: 100px">{{ 'SERVICE_CATALOG.STATUS' | translate }}</th>
-                  <th style="width: 150px">{{ 'SERVICE_CATALOG.ACTIONS' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-service>
-                <tr>
-                  <td class="font-mono text-sm">{{ service.serviceCode }}</td>
-                  <td class="font-semibold">{{ service.serviceName }}</td>
-                  <td>
-                    <span class="px-2 py-1 rounded text-xs font-semibold bg-blue-100 text-blue-800">
-                      {{ 'SERVICE_CATALOG.CATEGORY_VALUES.' + service.category.toUpperCase() | translate }}
-                    </span>
-                  </td>
-                  <td class="text-right font-mono">
-                    {{ service.defaultCost | number: '1.2-2' }}
-                    <span class="text-xs text-gray-500 ml-1">
-                      {{ service.costType === 'fixed' ? '' : '(' + service.costType + ')' }}
-                    </span>
-                  </td>
-                  <td class="text-right font-mono">{{ service.technicianFee | number: '1.2-2' }}</td>
-                  <td>
-                    <span
-                      [class]="
-                        'px-2 py-1 rounded text-xs font-semibold ' +
-                        (service.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')
-                      "
-                    >
-                      {{ service.isActive ? ('SERVICE_CATALOG.ACTIVE' | translate) : ('SERVICE_CATALOG.INACTIVE' | translate) }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="flex gap-2">
-                      <p-button
-                        icon="pi pi-eye"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="viewService(service)"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-pencil"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="editService(service)"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-dollar"
-                        styleClass="p-button-text p-button-sm"
-                        (click)="openPricingDialog(service)"
-                        [title]="'SERVICE_CATALOG.MANAGE_PRICING' | translate"
-                      ></p-button>
-                      <p-button
-                        icon="pi pi-trash"
-                        styleClass="p-button-text p-button-sm p-button-danger"
-                        (click)="deleteService(service)"
-                      ></p-button>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <app-base-table #servicesTable [config]="servicesTableConfig"></app-base-table>
           </p-tabpanel>
 
           <!-- Pricing Tab -->
@@ -432,6 +359,8 @@ import { OrganizationService } from '../../../../core/organization/organization.
   `,
 })
 export class ServiceCatalogManagementComponent implements OnInit {
+  @ViewChild('servicesTable') servicesTable!: BaseTableComponent;
+
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
@@ -453,9 +382,10 @@ export class ServiceCatalogManagementComponent implements OnInit {
   private orgService = inject(OrganizationService);
 
   // Loading states
-  loading = false;
   loadingPricing = false;
   saving = false;
+
+  servicesTableConfig!: BaseTableConfig;
 
   // Dialogs
   serviceDialog = false;
@@ -517,7 +447,8 @@ export class ServiceCatalogManagementComponent implements OnInit {
       next: (business) => {
         if (business?.id) {
           this.businessId = business.id;
-          Promise.all([this.loadServices(this.businessId!), this.loadStations(this.businessId!)]);
+          this.initializeTableConfig();
+          this.loadStations(this.businessId!);
         } else {
           this.messageService.add({
             severity: 'error',
@@ -536,35 +467,158 @@ export class ServiceCatalogManagementComponent implements OnInit {
     });
   }
 
-  async onFilterChange() {
-    if (this.businessId) {
-      if (this.businessId) {
-        await this.loadServices(this.businessId);
-      }
-    }
+  initializeTableConfig() {
+    this.servicesTableConfig = {
+      header: {
+        icon: 'pi pi-list',
+        title: 'SERVICE_CATALOG.TITLE',
+        subtitle: '',
+        addButton: {
+          label: 'SERVICE_CATALOG.NEW_SERVICE',
+          handler: () => this.openServiceDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'serviceCode',
+          header: 'SERVICE_CATALOG.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'serviceName',
+          header: 'SERVICE_CATALOG.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'category',
+          header: 'SERVICE_CATALOG.CATEGORY',
+          type: 'tag',
+          sortable: false,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              installation: 'info',
+              maintenance: 'warn',
+              migration: 'success',
+              survey: 'info',
+              other: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'defaultCost',
+          header: 'SERVICE_CATALOG.COST',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'technicianFee',
+          header: 'SERVICE_CATALOG.FEE',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'isActive',
+          header: 'SERVICE_CATALOG.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => value ? 'success' : 'danger',
+        },
+      ],
+      filters: [
+        {
+          field: 'category',
+          type: 'select',
+          label: 'SERVICE_CATALOG.CATEGORY',
+          placeholder: 'SERVICE_CATALOG.FILTER_BY_CATEGORY',
+          options: this.categoryOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+        {
+          field: 'isActive',
+          type: 'select',
+          label: 'SERVICE_CATALOG.STATUS',
+          placeholder: 'SERVICE_CATALOG.FILTER_BY_STATUS',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value === 'true',
+          })),
+        },
+        {
+          field: 'search',
+          type: 'text',
+          label: 'SERVICE_CATALOG.SEARCH',
+          placeholder: 'SERVICE_CATALOG.SEARCH',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'SERVICE_CATALOG.VIEW',
+          handler: (row: any) => this.viewService(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'SERVICE_CATALOG.EDIT',
+          handler: (row: any) => this.editService(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-dollar',
+          severity: 'info',
+          tooltip: 'SERVICE_CATALOG.MANAGE_PRICING',
+          handler: (row: any) => this.openPricingDialog(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'SERVICE_CATALOG.DELETE',
+          handler: (row: any) => this.deleteService(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.serviceCatalog.findAll.query({
+            category: params.category || undefined,
+            isActive: params.isActive !== undefined ? params.isActive : undefined,
+            search: params.search || undefined,
+          });
+          this.services = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.services || [],
+            total: Array.isArray(result) ? result.length : (result?.total || (this.services?.length || 0)),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'SERVICE_CATALOG.NO_SERVICES',
+    };
+    this.cdr.detectChanges();
   }
 
-  async loadServices(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loading = true;
-    try {
-      this.services = await this.trpc.client.serviceCatalog.findAll.query({
-        category: this.selectedCategory || undefined,
-        isActive: this.selectedStatus ? this.selectedStatus === 'true' : undefined,
-        search: this.searchText || undefined,
-      });
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  async onFilterChange() {
+    // Filters are handled by BaseTableComponent now
+    this.servicesTable?.reload();
   }
 
   async loadStations(businessId?: string) {
@@ -684,7 +738,7 @@ export class ServiceCatalogManagementComponent implements OnInit {
       this.serviceDialog = false;
       if (this.businessId) {
         if (this.businessId) {
-        await this.loadServices(this.businessId);
+        this.servicesTable?.reload();
       }
       }
     } catch (error: any) {
@@ -716,7 +770,7 @@ export class ServiceCatalogManagementComponent implements OnInit {
 
       // businessId already defined in component
       if (this.businessId) {
-        await this.loadServices(this.businessId);
+        this.servicesTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({

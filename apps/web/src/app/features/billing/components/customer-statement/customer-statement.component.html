@@ -77,13 +77,13 @@
       <div>
         <div class="text-sm text-gray-500">{{ 'BILLING.TOTAL_INVOICES' | translate }}</div>
         <div class="text-xl font-bold text-red-600">
-          {{ invoices.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0) | number:'1.2-2' }} YER
+          {{ getTotalInvoices() | number:'1.2-2' }} YER
         </div>
       </div>
       <div>
         <div class="text-sm text-gray-500">{{ 'BILLING.TOTAL_PAYMENTS' | translate }}</div>
         <div class="text-xl font-bold text-green-600">
-          {{ payments.reduce((sum, pay) => sum + Number(pay.amount || 0), 0) | number:'1.2-2' }} YER
+          {{ getTotalPayments() | number:'1.2-2' }} YER
         </div>
       </div>
       <div>

@@ -1,8 +1,7 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -13,17 +12,17 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-units-list',
   standalone: true,
   imports: [
     CommonModule,
-    TableModule,
-    ButtonModule,
     DialogModule,
+    ButtonModule,
     ToastModule,
     ConfirmDialogModule,
     InputTextModule,
@@ -33,73 +32,12 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     FormsModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   template: `
     <div class="space-y-8 animate-fade-in">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-3 mb-1">
-            <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
-              <i class="pi pi-ruler text-xl"></i>
-            </div>
-            <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'INVENTORY.UNITS.TITLE' | translate }}</h1>
-            <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-          </div>
-          <p class="text-surface-500 text-lg ms-14">{{ 'INVENTORY.UNITS.SUBTITLE' | translate }}</p>
-        </div>
-        <p-button 
-          [label]="'INVENTORY.UNITS.NEW_UNIT' | translate" 
-          icon="pi pi-plus" 
-          (onClick)="openNew()" 
-          styleClass="p-button-primary shadow-lg shadow-primary-500/20">
-        </p-button>
-      </div>
-
-      <div class="glass-panel rounded-2xl p-6 border border-surface-200/50">
-        <p-table 
-          [value]="units" 
-          [tableStyle]="{ 'min-width': '50rem' }" 
-          styleClass="p-datatable-sm"
-          [loading]="loading">
-          
-          <ng-template pTemplate="header">
-            <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
-              <th class="p-4 font-semibold">{{ 'INVENTORY.UNITS.TABLE.CODE' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.UNITS.TABLE.NAME' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.UNITS.TABLE.BASE_UNIT' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'INVENTORY.UNITS.TABLE.CONVERSION' | translate }}</th>
-              <th class="p-4 font-semibold text-end">{{ 'INVENTORY.UNITS.TABLE.ACTIONS' | translate }}</th>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="body" let-unit>
-            <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0 group">
-              <td class="p-4 font-mono text-sm">{{ unit.code }}</td>
-              <td class="p-4 font-bold">{{ unit.name }}</td>
-              <td class="p-4">{{ unit.baseUnit?.name || '-' }}</td>
-              <td class="p-4">{{ unit.conversionFactor || 1 }}</td>
-              <td class="p-4 text-end">
-                <button 
-                  (click)="viewUnit(unit)" 
-                  class="p-2 text-surface-400 hover:text-primary-600 transition-colors opacity-0 group-hover:opacity-100">
-                  <i class="pi pi-eye"></i>
-                </button>
-                <button 
-                  (click)="editUnit(unit)" 
-                  class="p-2 text-surface-400 hover:text-primary-600 transition-colors opacity-0 group-hover:opacity-100 ms-2">
-                  <i class="pi pi-pencil"></i>
-                </button>
-                <button 
-                  (click)="deleteUnit(unit)" 
-                  class="p-2 text-surface-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100 ms-2">
-                  <i class="pi pi-trash"></i>
-                </button>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <!-- Unit Dialog -->
       <p-dialog 
@@ -191,15 +129,17 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `
 })
 export class UnitsListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['inventory-units'];
-  units: any[] = [];
-  loading = false;
   dialogVisible = false;
   viewDialogVisible = false;
   currentUnit: any = {};
   selectedUnit: any = null;
   baseUnits: any[] = [];
   baseUnitOptions: any[] = [];
+
+  tableConfig!: BaseTableConfig;
 
   constructor(
     private trpc: TrpcService,
@@ -210,25 +150,116 @@ export class UnitsListComponent implements OnInit {
   ) {}
 
   async ngOnInit() {
-    await Promise.all([this.loadUnits(), this.loadBaseUnits()]);
+    await this.loadBaseUnits();
+    this.initializeTableConfig();
   }
 
-  async loadUnits() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.inventory.units.findAll.query({});
-      this.units = result.units || [];
-    } catch (error) {
-      console.error('Error loading units:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('INVENTORY.UNITS.ERROR.LOAD_TITLE'),
-        detail: this.translate.instant('INVENTORY.UNITS.ERROR.LOAD_MSG'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-ruler',
+        title: 'INVENTORY.UNITS.TITLE',
+        subtitle: 'INVENTORY.UNITS.SUBTITLE',
+        addButton: {
+          label: 'INVENTORY.UNITS.NEW_UNIT',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'INVENTORY.UNITS.TABLE.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'INVENTORY.UNITS.TABLE.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'baseUnit',
+          header: 'INVENTORY.UNITS.TABLE.BASE_UNIT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any, field: string) => row.baseUnit?.name || '-',
+        },
+        {
+          field: 'conversionFactor',
+          header: 'INVENTORY.UNITS.TABLE.CONVERSION',
+          type: 'number',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'search',
+          type: 'text',
+          label: 'INVENTORY.UNITS.SEARCH',
+          placeholder: 'INVENTORY.UNITS.SEARCH_PLACEHOLDER',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'COMMON.VIEW',
+          handler: (row: any) => this.viewUnit(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.editUnit(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.deleteUnit(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {
+            search: params.search || undefined,
+            page: params.page || 1,
+            limit: params.limit || 20,
+          };
+          const result = await this.trpc.client.inventory.units.findAll.query(queryParams);
+          // API might return { units } or array
+          if (Array.isArray(result)) {
+            return {
+              items: result || [],
+              total: result?.length || 0,
+            };
+          }
+          return {
+            items: result?.units || result || [],
+            total: result?.pagination?.total || result?.units?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading units:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('INVENTORY.UNITS.ERROR.LOAD_TITLE'),
+            detail: this.translate.instant('INVENTORY.UNITS.ERROR.LOAD_MSG'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'INVENTORY.UNITS.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   async loadBaseUnits() {
@@ -290,7 +321,7 @@ export class UnitsListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadUnits();
+      this.baseTable?.reload();
     } catch (error) {
       console.error('Error saving unit:', error);
       this.messageService.add({
@@ -314,7 +345,7 @@ export class UnitsListComponent implements OnInit {
             summary: this.translate.instant('INVENTORY.UNITS.SUCCESS.DELETED_TITLE'),
             detail: this.translate.instant('INVENTORY.UNITS.SUCCESS.DELETED_MSG'),
           });
-          await this.loadUnits();
+          this.baseTable?.reload();
         } catch (error: any) {
           console.error('Error deleting unit:', error);
           this.messageService.add({

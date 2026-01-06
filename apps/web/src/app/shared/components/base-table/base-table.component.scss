@@ -1,0 +1,139 @@
+.base-table-container {
+  width: 100%;
+  overflow-x: hidden; // Prevent horizontal scroll on container
+  
+  // RTL Support
+  &[dir="rtl"] {
+    .flex {
+      flex-direction: row-reverse;
+    }
+    
+    .gap-2 {
+      gap: 0.5rem;
+    }
+    
+    .gap-3 {
+      gap: 0.75rem;
+    }
+    
+    .gap-4 {
+      gap: 1rem;
+    }
+    
+    .mr-2 {
+      margin-right: 0;
+      margin-left: 0.5rem;
+    }
+    
+    .ms-14 {
+      margin-left: 0;
+      margin-right: 3.5rem;
+    }
+    
+    .text-right {
+      text-align: left;
+    }
+    
+    .text-left {
+      text-align: right;
+    }
+  }
+  
+  // Responsive adjustments
+  @media (max-width: 768px) {
+    h1 {
+      font-size: 1.5rem;
+    }
+    
+    .grid {
+      grid-template-columns: 1fr !important;
+    }
+    
+    .flex-wrap {
+      flex-wrap: wrap;
+    }
+    
+    .space-y-6 > * + * {
+      margin-top: 1rem;
+    }
+  }
+  
+  // Filter card responsive
+  .glass-card {
+    .grid {
+      @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+      }
+      
+      @media (min-width: 641px) and (max-width: 1024px) {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      
+      @media (min-width: 1025px) and (max-width: 1280px) {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      
+      @media (min-width: 1281px) {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+  }
+  
+  // Table responsive
+  ::ng-deep {
+    .p-datatable {
+      @media (max-width: 768px) {
+        .p-datatable-wrapper {
+          overflow-x: auto;
+        }
+        
+        .p-datatable-thead > tr > th,
+        .p-datatable-tbody > tr > td {
+          white-space: nowrap;
+          min-width: 100px;
+        }
+      }
+    }
+    
+    // RTL table adjustments
+    [dir="rtl"] {
+      .p-datatable {
+        direction: rtl;
+        
+        .p-datatable-thead > tr > th,
+        .p-datatable-tbody > tr > td {
+          text-align: right;
+          
+          &.text-center {
+            text-align: center;
+          }
+          
+          &.text-right {
+            text-align: left;
+          }
+        }
+      }
+      
+      .p-paginator {
+        direction: rtl;
+      }
+    }
+  }
+  
+  // Animation
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-in;
+  }
+  
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+

@@ -1,11 +1,10 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -14,7 +13,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { Select } from 'primeng/select';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -23,10 +22,9 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     TranslateModule,
+    ButtonModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
-    ButtonModule,
     DialogModule,
     InputTextModule,
     InputNumberModule,
@@ -34,61 +32,12 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     CheckboxModule,
     Select,
     FormsModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   template: `
     <div class="work-schedule-list-container">
-      <div class="header">
-        <h2>{{ 'HR.WORK_SCHEDULES.TITLE' | translate }}</h2>
-        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        <button pButton type="button" icon="pi pi-plus" [label]="'HR.WORK_SCHEDULES.ADD' | translate" (click)="onAdd()"></button>
-      </div>
-
-      <p-table [value]="schedules" [loading]="loading" [paginator]="true" [rows]="10">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'HR.WORK_SCHEDULES.CODE' | translate }}</th>
-            <th>{{ 'HR.WORK_SCHEDULES.NAME' | translate }}</th>
-            <th>{{ 'HR.WORK_SCHEDULES.TYPE' | translate }}</th>
-            <th>{{ 'HR.WORK_SCHEDULES.WORK_START' | translate }}</th>
-            <th>{{ 'HR.WORK_SCHEDULES.WORK_END' | translate }}</th>
-            <th>{{ 'COMMON.STATUS' | translate }}</th>
-            <th>{{ 'COMMON.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-schedule>
-          <tr>
-            <td>{{ schedule.scheduleCode }}</td>
-            <td>{{ schedule.scheduleName }}</td>
-            <td>{{ schedule.scheduleType }}</td>
-            <td>{{ schedule.workStartTime | date:'shortTime' }}</td>
-            <td>{{ schedule.workEndTime | date:'shortTime' }}</td>
-            <td>
-              <span [class]="'status-badge status-' + (schedule.isActive ? 'active' : 'inactive')">
-                {{ (schedule.isActive ? 'COMMON.ACTIVE' : 'COMMON.INACTIVE') | translate }}
-              </span>
-            </td>
-            <td>
-              <button pButton type="button" icon="pi pi-pencil" (click)="onEdit(schedule)" class="p-button-text"></button>
-              <button pButton type="button" icon="pi pi-trash" (click)="onDelete(schedule)" class="p-button-text p-button-danger"></button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td [attr.colspan]="7" class="py-12 text-center text-slate-500">
-              <div class="flex flex-col items-center">
-                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
-                  <i class="pi pi-calendar text-3xl"></i>
-                </div>
-                <p class="font-medium text-lg text-slate-600">{{ 'HR.WORK_SCHEDULES.NO_DATA' | translate }}</p>
-                <p class="text-sm mt-1">{{ 'HR.WORK_SCHEDULES.NO_DATA_DESC' | translate }}</p>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -333,6 +282,8 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `]
 })
 export class WorkScheduleListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['hr-work-schedules'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -340,31 +291,153 @@ export class WorkScheduleListComponent implements OnInit {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
 
-  schedules: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentSchedule: any = {};
 
+  tableConfig!: BaseTableConfig;
+
   async ngOnInit() {
-    await this.loadSchedules();
+    this.initializeTableConfig();
   }
 
-  async loadSchedules() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.hr.workSchedules.findAll.query({});
-      this.schedules = result || [];
-    } catch (error) {
-      console.error('Error loading schedules:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('HR.WORK_SCHEDULES.ERROR_LOADING'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-calendar',
+        title: 'HR.WORK_SCHEDULES.TITLE',
+        subtitle: 'HR.WORK_SCHEDULES.SUBTITLE',
+        addButton: {
+          label: 'HR.WORK_SCHEDULES.ADD',
+          handler: () => this.onAdd(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'scheduleCode',
+          header: 'HR.WORK_SCHEDULES.CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'scheduleName',
+          header: 'HR.WORK_SCHEDULES.NAME',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'scheduleType',
+          header: 'HR.WORK_SCHEDULES.TYPE',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => {
+            const map: Record<string, string> = {
+              fixed: 'HR.WORK_SCHEDULES.TYPE_FIXED',
+              shift: 'HR.WORK_SCHEDULES.TYPE_SHIFT',
+              flexible: 'HR.WORK_SCHEDULES.TYPE_FLEXIBLE',
+            };
+            return map[value] || value;
+          },
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              fixed: 'info',
+              shift: 'warn',
+              flexible: 'success',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'workStartTime',
+          header: 'HR.WORK_SCHEDULES.WORK_START',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.workStartTime ? new Date(row.workStartTime).toLocaleTimeString() : '-',
+        },
+        {
+          field: 'workEndTime',
+          header: 'HR.WORK_SCHEDULES.WORK_END',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.workEndTime ? new Date(row.workEndTime).toLocaleTimeString() : '-',
+        },
+        {
+          field: 'isActive',
+          header: 'COMMON.STATUS',
+          type: 'boolean',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'scheduleType',
+          type: 'select',
+          label: 'HR.WORK_SCHEDULES.FILTER_TYPE',
+          placeholder: 'HR.WORK_SCHEDULES.FILTER_TYPE',
+          options: [
+            { label: 'HR.WORK_SCHEDULES.TYPE_FIXED', value: 'fixed' },
+            { label: 'HR.WORK_SCHEDULES.TYPE_SHIFT', value: 'shift' },
+            { label: 'HR.WORK_SCHEDULES.TYPE_FLEXIBLE', value: 'flexible' },
+          ],
+        },
+        {
+          field: 'isActive',
+          type: 'select',
+          label: 'COMMON.STATUS',
+          placeholder: 'COMMON.STATUS',
+          options: [
+            { label: 'COMMON.ACTIVE', value: true },
+            { label: 'COMMON.INACTIVE', value: false },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.onEdit(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.onDelete(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {};
+          if (params.scheduleType) {
+            queryParams.scheduleType = params.scheduleType;
+          }
+          if (params.isActive !== undefined && params.isActive !== null) {
+            queryParams.isActive = params.isActive;
+          }
+          const result = await this.trpc.client.hr.workSchedules.findAll.query(queryParams);
+          return {
+            items: result || [],
+            total: result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading schedules:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('HR.WORK_SCHEDULES.ERROR_LOADING'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50, 100],
+      },
+      emptyMessage: 'HR.WORK_SCHEDULES.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   onAdd() {
@@ -417,8 +490,7 @@ export class WorkScheduleListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('HR.WORK_SCHEDULES.DELETE_SUCCESS'),
           });
-          await this.loadSchedules();
-          this.cdr.detectChanges();
+          this.baseTable?.reload();
         } catch (error) {
           this.messageService.add({
             severity: 'error',
@@ -497,8 +569,7 @@ export class WorkScheduleListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadSchedules();
-      this.cdr.detectChanges();
+      this.baseTable?.reload();
     } catch (error: any) {
       console.error('Error saving work schedule:', error);
       this.messageService.add({

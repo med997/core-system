@@ -1,18 +1,17 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { Select } from 'primeng/select';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -21,72 +20,20 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     TranslateModule,
+    ButtonModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
-    ButtonModule,
     DialogModule,
     InputTextModule,
     TextareaModule,
     Select,
     FormsModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   template: `
     <div class="leave-request-list-container">
-      <div class="header">
-        <h2>{{ 'HR.LEAVES.TITLE' | translate }}</h2>
-        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-        <button pButton type="button" icon="pi pi-plus" [label]="'HR.LEAVES.ADD' | translate" (click)="onAdd()"></button>
-      </div>
-
-      <p-table [value]="leaveRequests" [loading]="loading" [paginator]="true" [rows]="10">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>{{ 'HR.LEAVES.REQUEST_NUMBER' | translate }}</th>
-            <th>{{ 'HR.LEAVES.EMPLOYEE' | translate }}</th>
-            <th>{{ 'HR.LEAVES.LEAVE_TYPE' | translate }}</th>
-            <th>{{ 'HR.LEAVES.START_DATE' | translate }}</th>
-            <th>{{ 'HR.LEAVES.END_DATE' | translate }}</th>
-            <th>{{ 'HR.LEAVES.DAYS' | translate }}</th>
-            <th>{{ 'HR.LEAVES.STATUS' | translate }}</th>
-            <th>{{ 'COMMON.ACTIONS' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-request>
-          <tr>
-            <td>{{ request.requestNumber }}</td>
-            <td>{{ request.employee ? (request.employee.firstName + ' ' + request.employee.lastName) : '-' }}</td>
-            <td>{{ request.leaveType?.name || '-' }}</td>
-            <td>{{ request.startDate | date }}</td>
-            <td>{{ request.endDate | date }}</td>
-            <td>{{ request.days }}</td>
-            <td>
-              <span [class]="'status-badge status-' + request.status">
-                {{ 'HR.LEAVES.STATUS_' + request.status.toUpperCase() | translate }}
-              </span>
-            </td>
-            <td>
-              <button pButton *ngIf="request.status === 'pending'" type="button" icon="pi pi-check" (click)="onApprove(request)" class="p-button-text"></button>
-              <button pButton *ngIf="request.status === 'pending'" type="button" icon="pi pi-times" (click)="onReject(request)" class="p-button-text p-button-danger"></button>
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td [attr.colspan]="8" class="py-12 text-center text-slate-500">
-              <div class="flex flex-col items-center">
-                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
-                  <i class="pi pi-calendar-times text-3xl"></i>
-                </div>
-                <p class="font-medium text-lg text-slate-600">{{ 'HR.LEAVES.NO_DATA' | translate }}</p>
-                <p class="text-sm mt-1">{{ 'HR.LEAVES.NO_DATA_DESC' | translate }}</p>
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -257,6 +204,8 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `]
 })
 export class LeaveRequestListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['hr-leave-requests'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -264,17 +213,17 @@ export class LeaveRequestListComponent implements OnInit {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
 
-  leaveRequests: any[] = [];
   employees: any[] = [];
   leaveTypes: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentRequest: any = {};
+
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
     await this.loadEmployees();
     await this.loadLeaveTypes();
-    await this.loadLeaveRequests();
+    this.initializeTableConfig();
   }
 
   async loadEmployees() {
@@ -295,22 +244,139 @@ export class LeaveRequestListComponent implements OnInit {
     }
   }
 
-  async loadLeaveRequests() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.hr.leaveRequests.findAll.query({});
-      this.leaveRequests = result || [];
-    } catch (error) {
-      console.error('Error loading leave requests:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('HR.LEAVES.ERROR_LOADING'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-calendar-times',
+        title: 'HR.LEAVES.TITLE',
+        subtitle: 'HR.LEAVES.SUBTITLE',
+        addButton: {
+          label: 'HR.LEAVES.ADD',
+          handler: () => this.onAdd(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'requestNumber',
+          header: 'HR.LEAVES.REQUEST_NUMBER',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'employee',
+          header: 'HR.LEAVES.EMPLOYEE',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.employee ? `${row.employee.firstName} ${row.employee.lastName}` : '-',
+        },
+        {
+          field: 'leaveType',
+          header: 'HR.LEAVES.LEAVE_TYPE',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => row.leaveType?.name || '-',
+        },
+        {
+          field: 'startDate',
+          header: 'HR.LEAVES.START_DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'endDate',
+          header: 'HR.LEAVES.END_DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'days',
+          header: 'HR.LEAVES.DAYS',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'status',
+          header: 'HR.LEAVES.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => {
+            const map: Record<string, string> = {
+              pending: 'HR.LEAVES.STATUS_PENDING',
+              approved: 'HR.LEAVES.STATUS_APPROVED',
+              rejected: 'HR.LEAVES.STATUS_REJECTED',
+            };
+            return map[value] || value;
+          },
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              pending: 'warn',
+              approved: 'success',
+              rejected: 'danger',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'status',
+          type: 'select',
+          label: 'HR.LEAVES.FILTER_STATUS',
+          placeholder: 'HR.LEAVES.FILTER_STATUS',
+          options: [
+            { label: 'HR.LEAVES.STATUS_PENDING', value: 'pending' },
+            { label: 'HR.LEAVES.STATUS_APPROVED', value: 'approved' },
+            { label: 'HR.LEAVES.STATUS_REJECTED', value: 'rejected' },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'HR.LEAVES.APPROVE',
+          handler: (row: any) => this.onApprove(row),
+          visible: (row: any) => row.status === 'pending',
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-times',
+          severity: 'danger',
+          tooltip: 'HR.LEAVES.REJECT',
+          handler: (row: any) => this.onReject(row),
+          visible: (row: any) => row.status === 'pending',
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {};
+          if (params.status) {
+            queryParams.status = params.status;
+          }
+          const result = await this.trpc.client.hr.leaveRequests.findAll.query(queryParams);
+          return {
+            items: result || [],
+            total: result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading leave requests:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('HR.LEAVES.ERROR_LOADING'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50, 100],
+      },
+      emptyMessage: 'HR.LEAVES.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   onAdd() {
@@ -333,7 +399,7 @@ export class LeaveRequestListComponent implements OnInit {
         summary: this.translate.instant('COMMON.SUCCESS'),
         detail: this.translate.instant('HR.LEAVES.APPROVE_SUCCESS'),
       });
-      await this.loadLeaveRequests();
+      this.baseTable?.reload();
     } catch (error) {
       this.messageService.add({
         severity: 'error',
@@ -359,8 +425,7 @@ export class LeaveRequestListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('HR.LEAVES.REJECT_SUCCESS'),
           });
-          await this.loadLeaveRequests();
-          this.cdr.detectChanges();
+          this.baseTable?.reload();
         } catch (error) {
           this.messageService.add({
             severity: 'error',
@@ -412,8 +477,7 @@ export class LeaveRequestListComponent implements OnInit {
         detail: this.translate.instant('HR.LEAVES.CREATE_SUCCESS'),
       });
       this.dialogVisible = false;
-      await this.loadLeaveRequests();
-      this.cdr.detectChanges();
+      this.baseTable?.reload();
     } catch (error: any) {
       console.error('Error saving leave request:', error);
       this.messageService.add({

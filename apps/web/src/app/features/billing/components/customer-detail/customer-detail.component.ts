@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
-import { TabViewModule } from 'primeng/tabview';
+import { TabsModule } from 'primeng/tabs';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -18,7 +18,7 @@ import { FormsModule } from '@angular/forms';
     CommonModule,
     TranslateModule,
     ToastModule,
-    TabViewModule,
+    TabsModule,
     TableModule,
     ButtonModule,
     DialogModule,
@@ -33,13 +33,13 @@ export class CustomerDetailComponent implements OnInit {
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
+  router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
   customerId: string | null = null;
   customer: any = null;
   loading = false;
-  activeTab = 0;
+  activeTab: string = '0';
 
   invoices: any[] = [];
   payments: any[] = [];

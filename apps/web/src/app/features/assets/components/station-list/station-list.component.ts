@@ -1,14 +1,13 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-station-list',
@@ -18,15 +17,16 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     RouterModule,
     TranslateModule,
     ToastModule,
-    TableModule,
-    ButtonModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   templateUrl: './station-list.component.html',
   styleUrls: ['./station-list.component.scss']
 })
 export class StationListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['assets-stations'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -36,7 +36,6 @@ export class StationListComponent implements OnInit {
 
   stations: any[] = [];
   solarStations: any[] = [];
-  loading = false;
   activeTab: 'all' | 'solar' = 'all';
   stats = {
     total: 0,
@@ -47,13 +46,15 @@ export class StationListComponent implements OnInit {
     co2Saved: 0
   };
 
+  tableConfig!: BaseTableConfig;
+
   async ngOnInit() {
-    await this.loadStations();
+    await this.loadSolarStations();
+    this.initializeTableConfig();
   }
 
-  async loadStations() {
+  async loadSolarStations() {
     try {
-      this.loading = true;
       const result = await this.trpc.client.organizations.getStations.query();
       this.stations = result || [];
       
@@ -78,15 +79,112 @@ export class StationListComponent implements OnInit {
       this.calculateStats();
     } catch (error: any) {
       console.error('Error loading stations:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('ORGANIZATION.STATIONS.MESSAGES.FAILED_TO_LOAD'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
     }
+  }
+
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-building',
+        title: 'ASSETS.MANAGEMENT_TITLE',
+        subtitle: 'ASSETS.MANAGEMENT_DESC',
+        screenInfo: this.screenInfo,
+      },
+      hideHeader: true, // Header is rendered manually in template before KPI cards
+      columns: [
+        {
+          field: 'name',
+          header: 'BILLING.NAME',
+          type: 'custom',
+          sortable: true,
+          template: (row: any, field: string) => {
+            return `${row.name}<br><small class="text-surface-500">ID: ${row.id}</small>`;
+          },
+        },
+        {
+          field: 'type',
+          header: 'BILLING.TYPE',
+          type: 'custom',
+          sortable: false,
+          template: (row: any, field: string) => {
+            const typeClass = row.type === 'generation_distribution' ? 'bg-blue-100 text-blue-800' :
+                             row.type === 'solar' || row.hasSolar ? 'bg-yellow-100 text-yellow-800' :
+                             row.type === 'distribution_only' ? 'bg-gray-100 text-gray-800' :
+                             'bg-green-100 text-green-800';
+            const typeText = row.type || '-';
+            const solarBadge = row.hasSolar ? '<span class="ml-2 px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800"><i class="pi pi-sun mr-1"></i> Solar</span>' : '';
+            return `<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${typeClass}">${typeText}</span>${solarBadge}`;
+          },
+        },
+        {
+          field: 'location',
+          header: 'ORGANIZATION.STATIONS.TABLE.LOCATION',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'isActive',
+          header: 'BILLING.STATUS',
+          type: 'boolean',
+          sortable: true,
+          tagValueKey: (value: any) => value ? 'COMMON.ACTIVE' : 'COMMON.INACTIVE',
+        },
+      ],
+      filters: [],
+      actions: [
+        {
+          type: 'custom',
+          icon: 'pi pi-plus',
+          severity: 'success',
+          tooltip: 'ASSETS.STATIONS.INSERT_ASSET',
+          handler: (row: any) => this.insertNewAsset(row),
+        },
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'ASSETS.STATIONS.VIEW_ASSETS',
+          handler: (row: any) => this.viewAssets(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.organizations.getStations.query();
+          const allStations = result || [];
+          
+          // Filter by active tab
+          const displayStations = this.activeTab === 'solar' ? 
+            allStations.filter((station: any) => 
+              station.hasSolar || 
+              this.solarStations.some((s: any) => s.id === station.id)
+            ) : 
+            allStations;
+          
+          // Update stats
+          this.stations = allStations;
+          this.calculateStats();
+          
+          return {
+            items: displayStations,
+            total: displayStations.length,
+          };
+        } catch (error: any) {
+          console.error('Error loading stations:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('ORGANIZATION.STATIONS.MESSAGES.FAILED_TO_LOAD'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: this.activeTab === 'solar' ? 'ASSETS.STATIONS.NO_SOLAR_STATIONS' : 'ASSETS.STATIONS.NO_STATIONS',
+    };
+    this.cdr.detectChanges();
   }
 
   calculateStats() {
@@ -118,9 +216,10 @@ export class StationListComponent implements OnInit {
 
   setTab(tab: 'all' | 'solar') {
     this.activeTab = tab;
-  }
-
-  getDisplayStations() {
-    return this.activeTab === 'solar' ? this.solarStations : this.stations;
+    // Update empty message
+    if (this.tableConfig) {
+      this.tableConfig.emptyMessage = tab === 'solar' ? 'ASSETS.STATIONS.NO_SOLAR_STATIONS' : 'ASSETS.STATIONS.NO_STATIONS';
+    }
+    this.baseTable?.reload();
   }
 }

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ViewChild, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { CardModule } from 'primeng/card';
@@ -16,6 +16,7 @@ import { MessageService } from 'primeng/api';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { OrganizationService } from '../../../../core/organization/organization.service';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-opening-balance-management',
@@ -35,21 +36,12 @@ import { OrganizationService } from '../../../../core/organization/organization.
     SelectModule,
     ToastModule,
     TranslateModule,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-6">
       <p-toast></p-toast>
-
-      <!-- Header -->
-      <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">{{ 'OPENING_BALANCE.TITLE' | translate }}</h2>
-        <p-button
-          [label]="'OPENING_BALANCE.NEW_ENTRY' | translate"
-          icon="pi pi-plus"
-          (click)="openEntryDialog()"
-        ></p-button>
-      </div>
 
       <!-- Filters -->
       <div class="mb-4 flex gap-2 flex-wrap">
@@ -58,33 +50,33 @@ import { OrganizationService } from '../../../../core/organization/organization.
           [(ngModel)]="selectedEntryType"
           [placeholder]="'OPENING_BALANCE.FILTER_BY_TYPE' | translate"
           [showClear]="true"
-          (selectionChange)="loadEntries()"
+          (selectionChange)="baseTable?.reload()"
         ></p-select>
         <p-select
           [options]="statusOptions"
           [(ngModel)]="selectedStatus"
           [placeholder]="'OPENING_BALANCE.FILTER_BY_STATUS' | translate"
           [showClear]="true"
-          (selectionChange)="loadEntries()"
+          (selectionChange)="baseTable?.reload()"
         ></p-select>
         <p-datepicker
           [(ngModel)]="dateFrom"
           [showIcon]="true"
           dateFormat="yy-mm-dd"
           [placeholder]="'OPENING_BALANCE.DATE_FROM' | translate"
-          (onSelect)="loadEntries()"
+          (onSelect)="baseTable?.reload()"
         ></p-datepicker>
         <p-datepicker
           [(ngModel)]="dateTo"
           [showIcon]="true"
           dateFormat="yy-mm-dd"
           [placeholder]="'OPENING_BALANCE.DATE_TO' | translate"
-          (onSelect)="loadEntries()"
+          (onSelect)="baseTable?.reload()"
         ></p-datepicker>
       </div>
 
       <!-- Entries Table -->
-      <p-table [value]="entries" styleClass="p-datatable-sm" [loading]="loading">
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
         <ng-template pTemplate="header">
           <tr>
             <th style="width: 120px">{{ 'OPENING_BALANCE.NUMBER' | translate }}</th>
@@ -162,7 +154,6 @@ import { OrganizationService } from '../../../../core/organization/organization.
             </td>
           </tr>
         </ng-template>
-      </p-table>
 
       <!-- Entry Dialog -->
       <p-dialog
@@ -314,9 +305,12 @@ import { OrganizationService } from '../../../../core/organization/organization.
   `,
 })
 export class OpeningBalanceManagementComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
+  private cdr = inject(ChangeDetectorRef);
 
   // Data
   entries: any[] = [];
@@ -330,8 +324,9 @@ export class OpeningBalanceManagementComponent implements OnInit {
   dateTo: Date | null = null;
 
   // Loading states
-  loading = false;
   saving = false;
+
+  tableConfig!: BaseTableConfig;
 
   // Dialogs
   entryDialog = false;
@@ -386,7 +381,8 @@ export class OpeningBalanceManagementComponent implements OnInit {
       next: (business) => {
         if (business?.id) {
           this.businessId = business.id;
-          Promise.all([this.loadEntries(this.businessId!), this.loadAccounts(this.businessId!)]);
+          this.initializeTableConfig();
+          this.loadAccounts(this.businessId!);
         } else {
           this.messageService.add({
             severity: 'error',
@@ -405,26 +401,186 @@ export class OpeningBalanceManagementComponent implements OnInit {
     });
   }
 
-  async loadEntries(businessId?: string) {
-    if (!businessId && !this.businessId) return;
-    const id = businessId || this.businessId!;
-    this.loading = true;
-    try {
-      this.entries = await this.trpc.client.openingBalance.findAll.query({
-        entryType: this.selectedEntryType || undefined,
-        status: this.selectedStatus || undefined,
-        dateFrom: this.dateFrom || undefined,
-        dateTo: this.dateTo || undefined,
-      });
-    } catch (error: any) {
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: error.message,
-      });
-    } finally {
-      this.loading = false;
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-file-edit',
+        title: 'OPENING_BALANCE.TITLE',
+        subtitle: '',
+        addButton: {
+          label: 'OPENING_BALANCE.NEW_ENTRY',
+          handler: () => this.openEntryDialog(),
+        },
+      },
+      columns: [
+        {
+          field: 'entryNumber',
+          header: 'OPENING_BALANCE.NUMBER',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'entryDate',
+          header: 'OPENING_BALANCE.DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'entryType',
+          header: 'OPENING_BALANCE.TYPE',
+          type: 'tag',
+          sortable: false,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              fixed_assets: 'info',
+              inventory: 'warn',
+              receivables: 'success',
+              payables: 'danger',
+              cash: 'info',
+              comprehensive: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'description',
+          header: 'OPENING_BALANCE.DESCRIPTION',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'totalDebit',
+          header: 'OPENING_BALANCE.DEBIT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'totalCredit',
+          header: 'OPENING_BALANCE.CREDIT',
+          type: 'number',
+          sortable: true,
+        },
+        {
+          field: 'status',
+          header: 'OPENING_BALANCE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              draft: 'secondary',
+              pending_approval: 'warn',
+              approved: 'info',
+              posted: 'success',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'entryType',
+          type: 'select',
+          label: 'OPENING_BALANCE.TYPE',
+          placeholder: 'OPENING_BALANCE.FILTER_BY_TYPE',
+          options: this.entryTypeOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'OPENING_BALANCE.STATUS',
+          placeholder: 'OPENING_BALANCE.FILTER_BY_STATUS',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+        {
+          field: 'dateFrom',
+          type: 'date',
+          label: 'OPENING_BALANCE.DATE_FROM',
+          placeholder: 'OPENING_BALANCE.DATE_FROM',
+        },
+        {
+          field: 'dateTo',
+          type: 'date',
+          label: 'OPENING_BALANCE.DATE_TO',
+          placeholder: 'OPENING_BALANCE.DATE_TO',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'OPENING_BALANCE.VIEW',
+          handler: (row: any) => this.viewEntry(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'OPENING_BALANCE.EDIT',
+          visible: (row: any) => row.status === 'draft',
+          handler: (row: any) => this.editEntry(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'OPENING_BALANCE.APPROVE',
+          visible: (row: any) => row.status === 'draft' || row.status === 'pending_approval',
+          handler: (row: any) => this.approveEntry(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-send',
+          severity: 'info',
+          tooltip: 'OPENING_BALANCE.POST',
+          visible: (row: any) => row.status === 'approved',
+          handler: (row: any) => this.postEntry(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'OPENING_BALANCE.DELETE',
+          visible: (row: any) => row.status === 'draft',
+          handler: (row: any) => this.deleteEntry(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const result = await this.trpc.client.openingBalance.findAll.query({
+            entryType: params.entryType || undefined,
+            status: params.status || undefined,
+            dateFrom: params.dateFrom || undefined,
+            dateTo: params.dateTo || undefined,
+          });
+          this.entries = Array.isArray(result) ? result : (result?.items || result || []);
+          this.cdr.detectChanges();
+          return {
+            items: this.entries,
+            total: Array.isArray(result) ? result.length : (result?.total || this.entries.length),
+          };
+        } catch (error: any) {
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: error.message,
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'OPENING_BALANCE.NO_ENTRIES',
+    };
+    this.cdr.detectChanges();
   }
 
   async loadAccounts(businessId?: string) {
@@ -531,7 +687,7 @@ export class OpeningBalanceManagementComponent implements OnInit {
 
       this.entryDialog = false;
       if (this.businessId) {
-        await this.loadEntries(this.businessId);
+        this.baseTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -563,7 +719,7 @@ export class OpeningBalanceManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadEntries(this.businessId);
+        this.baseTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -593,7 +749,7 @@ export class OpeningBalanceManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadEntries(this.businessId);
+        this.baseTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({
@@ -621,7 +777,7 @@ export class OpeningBalanceManagementComponent implements OnInit {
       });
 
       if (this.businessId) {
-        await this.loadEntries(this.businessId);
+        this.baseTable?.reload();
       }
     } catch (error: any) {
       this.messageService.add({

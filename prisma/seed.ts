@@ -3401,7 +3401,755 @@ async function main() {
   }
   console.log(`✅ ${sampleCustomers.length} Sample Customers created`);
 
-  console.log('✅ Billing system seed data completed!');
+  // Create Billing Cycles
+  const now = new Date();
+  const currentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+  const billingCycles = [
+    {
+      cycleCode: `CYC-${now.getFullYear()}-${String(now.getMonth()).padStart(2, '0')}`,
+      cycleName: `Billing Cycle ${now.toLocaleString('default', { month: 'long', year: 'numeric' })}`,
+      startDate: currentMonth,
+      endDate: nextMonth,
+      readingStartDate: currentMonth,
+      readingEndDate: new Date(currentMonth.getTime() + 10 * 24 * 60 * 60 * 1000),
+      billingDate: new Date(currentMonth.getTime() + 15 * 24 * 60 * 60 * 1000),
+      dueDate: new Date(nextMonth.getTime() + 7 * 24 * 60 * 60 * 1000),
+      status: 'reading',
+    },
+    {
+      cycleCode: `CYC-${prevMonth.getFullYear()}-${String(prevMonth.getMonth()).padStart(2, '0')}`,
+      cycleName: `Billing Cycle ${prevMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}`,
+      startDate: prevMonth,
+      endDate: currentMonth,
+      readingStartDate: prevMonth,
+      readingEndDate: new Date(prevMonth.getTime() + 10 * 24 * 60 * 60 * 1000),
+      billingDate: new Date(prevMonth.getTime() + 15 * 24 * 60 * 60 * 1000),
+      dueDate: new Date(currentMonth.getTime() + 7 * 24 * 60 * 60 * 1000),
+      status: 'closed',
+    },
+  ];
+
+  const createdCycles = [];
+  for (const cycleData of billingCycles) {
+    const cycle = await prisma.coreBillingCycle.upsert({
+      where: { cycleCode: cycleData.cycleCode },
+      update: {},
+      create: cycleData,
+    });
+    createdCycles.push(cycle);
+  }
+  console.log(`✅ ${billingCycles.length} Billing Cycles created`);
+
+  // Get created customers for meter readings
+  const allCustomers = await prisma.coreCustomer.findMany({
+    where: { businessId: business.id },
+    include: { meter: true },
+  });
+
+  // Create Sample Meter Readings
+  const meterReadings = [];
+  for (const customer of allCustomers) {
+    if (!customer.meter) continue;
+
+    const readingDate = new Date(currentMonth);
+    readingDate.setDate(readingDate.getDate() + Math.floor(Math.random() * 10));
+
+    const previousReading = Math.floor(Math.random() * 10000);
+    const currentReading = previousReading + Math.floor(Math.random() * 500) + 100;
+    const consumption = currentReading - previousReading;
+
+    const reading = await prisma.coreMeterReading.create({
+      data: {
+        businessId: business.id,
+        customerId: customer.id,
+        meterId: customer.meter.id,
+        readingDate,
+        previousReading,
+        currentReading,
+        consumption,
+        readingMethod: 'manual',
+        isVerified: Math.random() > 0.3, // 70% verified
+      },
+    });
+    meterReadings.push(reading);
+  }
+  console.log(`✅ ${meterReadings.length} Meter Readings created`);
+
+  // Create Sample Invoices
+  const invoices = [];
+  for (const customer of allCustomers.slice(0, 5)) { // Create invoices for first 5 customers
+    const invoiceDate = new Date(currentMonth);
+    invoiceDate.setDate(invoiceDate.getDate() + 15);
+
+    // Get customer's latest reading
+    const latestReading = await prisma.coreMeterReading.findFirst({
+      where: {
+        customerId: customer.id,
+        meterId: customer.meterId || undefined,
+      },
+      orderBy: { readingDate: 'desc' },
+    });
+
+    const subtotal = Math.floor(Math.random() * 50000) + 10000;
+    const taxAmount = subtotal * 0.05;
+    const totalAmount = subtotal + taxAmount;
+    const previousBalance = Number(customer.currentBalance || 0);
+    const finalTotal = totalAmount + previousBalance;
+
+    const invoiceNumber = `INV-${now.getFullYear()}-${String(invoices.length + 1).padStart(6, '0')}`;
+    const invoice = await prisma.coreInvoice.upsert({
+      where: { invoiceNumber },
+      update: {},
+      create: {
+        businessId: business.id,
+        branchId: customer.branchId,
+        customerId: customer.id,
+        invoiceNumber,
+        invoiceDate,
+        dueDate: new Date(invoiceDate.getTime() + 30 * 24 * 60 * 60 * 1000),
+        periodFrom: createdCycles[0].startDate,
+        periodTo: createdCycles[0].endDate,
+        previousReading: latestReading?.previousReading || 0,
+        currentReading: latestReading?.currentReading || 0,
+        consumption: latestReading?.consumption || 0,
+        energyCharges: subtotal * 0.8,
+        fixedCharges: subtotal * 0.15,
+        meterRent: subtotal * 0.05,
+        subtotal,
+        taxAmount,
+        previousBalance,
+        totalAmount: finalTotal,
+        remainingAmount: finalTotal,
+        status: Math.random() > 0.5 ? 'issued' : 'draft',
+        billingCycleId: createdCycles[0].id,
+      },
+    });
+    invoices.push(invoice);
+  }
+  console.log(`✅ ${invoices.length} Sample Invoices created`);
+
+  // Create Sample Payments
+  const payments = [];
+  for (const invoice of invoices.slice(0, 3)) { // Create payments for first 3 invoices
+    const paymentDate = new Date(invoice.invoiceDate);
+    paymentDate.setDate(paymentDate.getDate() + Math.floor(Math.random() * 10));
+
+    const paymentNumber = `PAY-${now.getFullYear()}-${String(payments.length + 1).padStart(6, '0')}`;
+    const payment = await prisma.corePayment.upsert({
+      where: { paymentNumber },
+      update: {},
+      create: {
+        businessId: business.id,
+        branchId: invoice.branchId,
+        customerId: invoice.customerId,
+        paymentNumber,
+        paymentDate,
+        amount: invoice.totalAmount,
+        paymentMethod: 'cash',
+        allocatedAmount: invoice.totalAmount,
+        unallocatedAmount: 0,
+        status: 'completed',
+        collectionPoint: 'pos',
+      },
+    });
+
+    // Create payment allocation
+    await prisma.corePaymentAllocation.create({
+      data: {
+        paymentId: payment.id,
+        invoiceId: invoice.id,
+        amount: invoice.totalAmount,
+        allocationDate: paymentDate,
+      },
+    });
+
+    payments.push(payment);
+  }
+  console.log(`✅ ${payments.length} Sample Payments created`);
+
+  // Create Sample Debts
+  const debts = [];
+  for (const customer of allCustomers.slice(0, 3)) {
+    const debt = await prisma.coreDebt.create({
+      data: {
+        customerId: customer.id,
+        debtType: 'invoice',
+        originalAmount: Math.floor(Math.random() * 50000) + 10000,
+        paidAmount: 0,
+        remainingAmount: Math.floor(Math.random() * 50000) + 10000,
+        dueDate: new Date(now.getTime() - Math.floor(Math.random() * 30) * 24 * 60 * 60 * 1000),
+        status: 'outstanding',
+      },
+    });
+    debts.push(debt);
+  }
+  console.log(`✅ ${debts.length} Sample Debts created`);
+
+  // Create Payment Plans
+  const paymentPlans = [];
+  for (const debt of debts.slice(0, 2)) {
+    const planNumber = `PLAN-${now.getFullYear()}-${String(paymentPlans.length + 1).padStart(6, '0')}`;
+    const plan = await prisma.corePaymentPlan.upsert({
+      where: { planNumber },
+      update: {},
+      create: {
+        businessId: business.id,
+        planNumber,
+        customerId: debt.customerId,
+        totalAmount: Number(debt.remainingAmount),
+        downPayment: Number(debt.remainingAmount) * 0.1,
+        remainingAmount: Number(debt.remainingAmount) * 0.9,
+        numberOfInstallments: 6,
+        installmentAmount: (Number(debt.remainingAmount) * 0.9) / 6,
+        startDate: new Date(),
+        endDate: new Date(now.getTime() + 6 * 30 * 24 * 60 * 60 * 1000),
+        status: 'active',
+      },
+    });
+
+    // Create installments
+    for (let i = 1; i <= 6; i++) {
+      await prisma.corePaymentPlanInstallment.create({
+        data: {
+          planId: plan.id,
+          installmentNumber: i,
+          dueDate: new Date(now.getTime() + i * 30 * 24 * 60 * 60 * 1000),
+          amount: Number(plan.installmentAmount),
+          status: i === 1 ? 'pending' : 'pending',
+        },
+      });
+    }
+
+    paymentPlans.push(plan);
+  }
+  console.log(`✅ ${paymentPlans.length} Payment Plans created`);
+
+  // Create Notification Templates
+  const notificationTemplates = [
+    {
+      templateCode: 'INVOICE_ISSUED',
+      templateName: 'Invoice Issued Notification',
+      channel: 'sms',
+      subject: null,
+      bodyTemplate: 'Dear {{customerName}}, your invoice {{invoiceNumber}} for {{amount}} YER is due on {{dueDate}}.',
+      isActive: true,
+      isSystem: true,
+      language: 'ar',
+    },
+    {
+      templateCode: 'PAYMENT_RECEIVED',
+      templateName: 'Payment Received Notification',
+      channel: 'sms',
+      subject: null,
+      bodyTemplate: 'Dear {{customerName}}, we received your payment of {{amount}} YER. Thank you!',
+      isActive: true,
+      isSystem: true,
+      language: 'ar',
+    },
+    {
+      templateCode: 'OVERDUE_REMINDER',
+      templateName: 'Overdue Reminder',
+      channel: 'sms',
+      subject: null,
+      bodyTemplate: 'Dear {{customerName}}, your invoice {{invoiceNumber}} is overdue. Please pay {{amount}} YER.',
+      isActive: true,
+      isSystem: true,
+      language: 'ar',
+    },
+  ];
+
+  for (const templateData of notificationTemplates) {
+    await prisma.coreNotificationTemplate.upsert({
+      where: { templateCode: templateData.templateCode },
+      update: {},
+      create: {
+        businessId: business.id,
+        ...templateData,
+      },
+    });
+  }
+  console.log(`✅ ${notificationTemplates.length} Notification Templates created`);
+
+  // Create Reminders
+  const reminders = [];
+  for (const invoice of invoices.slice(0, 2)) {
+    if (invoice.status === 'issued') {
+      const reminder = await prisma.coreReminder.create({
+        data: {
+          customerId: invoice.customerId,
+          invoiceId: invoice.id,
+          reminderType: 'overdue',
+          reminderLevel: 1,
+          scheduledDate: new Date(invoice.dueDate.getTime() + 7 * 24 * 60 * 60 * 1000),
+          channel: 'sms',
+          status: 'pending',
+        },
+      });
+      reminders.push(reminder);
+    }
+  }
+  console.log(`✅ ${reminders.length} Reminders created`);
+
+  // Create Disconnection Orders
+  const disconnectionOrders = [];
+  for (const customer of allCustomers.slice(0, 2)) {
+    const orderNumber = `DISC-${now.getFullYear()}-${String(disconnectionOrders.length + 1).padStart(6, '0')}`;
+    const order = await prisma.coreDisconnectionOrder.upsert({
+      where: { orderNumber },
+      update: {},
+      create: {
+        businessId: business.id,
+        orderNumber,
+        customerId: customer.id,
+        orderType: 'non_payment',
+        reason: 'Overdue payment',
+        scheduledDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+        status: 'pending',
+      },
+    });
+    disconnectionOrders.push(order);
+  }
+  console.log(`✅ ${disconnectionOrders.length} Disconnection Orders created`);
+
+  // Create Recurring Invoices
+  const recurringInvoices = [];
+  for (const customer of allCustomers.slice(0, 3)) {
+    const recurring = await prisma.coreRecurringInvoice.create({
+      data: {
+        customerId: customer.id,
+        frequency: 'monthly',
+        startDate: currentMonth,
+        endDate: new Date(now.getFullYear() + 1, now.getMonth(), 1),
+        fixedAmount: Math.floor(Math.random() * 30000) + 10000,
+        isActive: true,
+      },
+    });
+    recurringInvoices.push(recurring);
+  }
+  console.log(`✅ ${recurringInvoices.length} Recurring Invoices created`);
+
+  // Create POS Terminal
+  const posTerminal = await prisma.corePosTerminal.upsert({
+    where: { terminalCode: 'POS-001' },
+    update: {},
+    create: {
+      businessId: business.id,
+      branchId: branches[0].id,
+      terminalCode: 'POS-001',
+      name: 'Main POS Terminal',
+      location: 'Main Branch - Reception',
+      isActive: true,
+    },
+  });
+  console.log(`✅ POS Terminal created`);
+
+  // Create Bank Accounts
+  const bankAccounts = [
+    {
+      accountNumber: 'BANK-001',
+      bankName: 'Yemen Bank',
+      accountName: 'United Energy Company - Main Account',
+      accountType: 'current',
+      currency: 'YER',
+      isActive: true,
+    },
+    {
+      accountNumber: 'BANK-002',
+      bankName: 'National Bank',
+      accountName: 'United Energy Company - Collection Account',
+      accountType: 'savings',
+      currency: 'YER',
+      isActive: true,
+    },
+  ];
+
+  for (const accountData of bankAccounts) {
+    // Check if account exists first
+    const existing = await prisma.coreBankAccount.findFirst({
+      where: {
+        businessId: business.id,
+        accountNumber: accountData.accountNumber,
+      },
+    });
+    
+    if (!existing) {
+      await prisma.coreBankAccount.create({
+        data: {
+          businessId: business.id,
+          branchId: branches[0].id,
+          ...accountData,
+        },
+      });
+    }
+  }
+  console.log(`✅ ${bankAccounts.length} Bank Accounts created`);
+
+  // Create Tariff Tiers
+  for (const tariff of createdBillingTariffs) {
+    await prisma.coreTariffTier.createMany({
+      data: [
+        {
+          tariffId: tariff.id,
+          tierNumber: 1,
+          fromUnits: 0,
+          toUnits: 100,
+          rate: Number(tariff.rate) * 0.8,
+        },
+        {
+          tariffId: tariff.id,
+          tierNumber: 2,
+          fromUnits: 100,
+          toUnits: 300,
+          rate: Number(tariff.rate),
+        },
+        {
+          tariffId: tariff.id,
+          tierNumber: 3,
+          fromUnits: 300,
+          toUnits: null,
+          rate: Number(tariff.rate) * 1.2,
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+  console.log(`✅ Tariff Tiers created for all tariffs`);
+
+  // Create Invoice Items for existing invoices
+  for (const invoice of invoices) {
+    await prisma.coreInvoiceItem.create({
+      data: {
+        invoiceId: invoice.id,
+        itemType: 'energy',
+        description: 'Electricity Consumption',
+        quantity: Math.floor(Math.random() * 500) + 100,
+        unitPrice: 10.5,
+        amount: Number(invoice.subtotal),
+      },
+    });
+  }
+  console.log(`✅ Invoice Items created for all invoices`);
+
+  // Create Prepaid Balances for prepaid customers
+  for (const customer of allCustomers.filter(c => c.paymentTerms === 'prepaid' && c.meterId)) {
+    await prisma.corePrepaidBalance.upsert({
+      where: { meterId: customer.meterId },
+      update: {},
+      create: {
+        customerId: customer.id,
+        meterId: customer.meterId,
+        currentBalance: Math.floor(Math.random() * 1000) + 100,
+        monetaryBalance: Math.floor(Math.random() * 10000) + 1000,
+        lastRechargeDate: new Date(now.getTime() - Math.floor(Math.random() * 30) * 24 * 60 * 60 * 1000),
+      },
+    });
+  }
+  console.log(`✅ Prepaid Balances created`);
+
+  // Create Communication Logs
+  const communicationLogs = [];
+  for (const invoice of invoices.slice(0, 3)) {
+    const log = await prisma.coreCommunicationLog.create({
+      data: {
+        customerId: invoice.customerId,
+        communicationType: 'invoice_sent',
+        channel: 'sms',
+        subject: `Invoice ${invoice.invoiceNumber}`,
+        content: `Your invoice ${invoice.invoiceNumber} for ${invoice.totalAmount} YER is ready.`,
+        sentAt: invoice.invoiceDate,
+        status: 'sent',
+      },
+    });
+    communicationLogs.push(log);
+  }
+  console.log(`✅ ${communicationLogs.length} Communication Logs created`);
+
+  // ==================== OPTIONAL TABLES SEEDS ====================
+
+  // Create Subscription Requests
+  const subscriptionRequests = [];
+  for (let i = 0; i < 3; i++) {
+    const requestNumber = `SUB-REQ-${now.getFullYear()}-${String(i + 1).padStart(6, '0')}`;
+    const request = await prisma.coreSubscriptionRequest.upsert({
+      where: { requestNumber },
+      update: {},
+      create: {
+        businessId: business.id,
+        requestNumber,
+        customerName: `Customer ${i + 1}`,
+        customerType: ['residential', 'commercial', 'industrial'][i],
+        mobile: `777${String(i + 1).padStart(6, '0')}`,
+        address: `Address ${i + 1}`,
+        city: 'صنعاء',
+        subscriptionFee: [20000, 50000, 100000][i],
+        connectionFee: [5000, 10000, 20000][i],
+        depositAmount: [10000, 25000, 50000][i],
+        totalAmount: [35000, 85000, 170000][i],
+        status: ['pending_review', 'approved', 'pending_payment'][i],
+        requestDate: new Date(now.getTime() - (i * 7 * 24 * 60 * 60 * 1000)),
+      },
+    });
+    subscriptionRequests.push(request);
+  }
+  console.log(`✅ ${subscriptionRequests.length} Subscription Requests created`);
+
+  // Create Subscription Upgrades
+  const subscriptionUpgrades = [];
+  for (const customer of allCustomers.slice(0, 2)) {
+    const upgradeNumber = `UPG-${now.getFullYear()}-${String(subscriptionUpgrades.length + 1).padStart(6, '0')}`;
+    const upgrade = await prisma.coreSubscriptionUpgrade.upsert({
+      where: { upgradeNumber },
+      update: {},
+      create: {
+        businessId: business.id,
+        upgradeNumber,
+        customerId: customer.id,
+        fromType: 'traditional',
+        toType: 'sts_prepaid',
+        status: 'pending',
+        appliedPrice: 50000,
+        createdBy: null,
+      },
+    });
+    subscriptionUpgrades.push(upgrade);
+  }
+  console.log(`✅ ${subscriptionUpgrades.length} Subscription Upgrades created`);
+
+  // Create Invoice Templates
+  const invoiceTemplates = [
+    {
+      templateCode: 'STANDARD',
+      templateName: 'Standard Invoice Template',
+      headerText: 'Electricity Invoice',
+      footerText: 'Thank you for your business',
+      isActive: true,
+      isDefault: true,
+    },
+    {
+      templateCode: 'DETAILED',
+      templateName: 'Detailed Invoice Template',
+      headerText: 'Detailed Electricity Invoice',
+      footerText: 'For inquiries, contact us',
+      isActive: true,
+      isDefault: false,
+    },
+  ];
+
+  for (const templateData of invoiceTemplates) {
+    await prisma.coreInvoiceTemplate.upsert({
+      where: { templateCode: templateData.templateCode },
+      update: {},
+      create: {
+        ...templateData,
+      },
+    });
+  }
+  console.log(`✅ ${invoiceTemplates.length} Invoice Templates created`);
+
+  // Create Payment Gateways
+  const paymentGateways = [
+    {
+      code: 'PAYPAL',
+      name: 'PayPal Gateway',
+      gatewayType: 'paypal',
+      isActive: true,
+    },
+    {
+      code: 'STRIPE',
+      name: 'Stripe Gateway',
+      gatewayType: 'stripe',
+      isActive: true,
+    },
+  ];
+
+  for (const gatewayData of paymentGateways) {
+    await prisma.corePaymentGateway.upsert({
+      where: { code: gatewayData.code },
+      update: {},
+      create: {
+        businessId: business.id,
+        ...gatewayData,
+        apiKey: 'test-key',
+        apiSecret: 'test-secret',
+      },
+    });
+  }
+  console.log(`✅ ${paymentGateways.length} Payment Gateways created`);
+
+  // Create Payment Links
+  const paymentLinks = [];
+  for (const invoice of invoices.slice(0, 3)) {
+    const token = `token-${invoice.id.substring(0, 8)}`;
+    const existingLink = await prisma.corePaymentLink.findUnique({
+      where: { token },
+    });
+    if (!existingLink) {
+      const link = await prisma.corePaymentLink.create({
+        data: {
+          invoiceId: invoice.id,
+          customerId: invoice.customerId,
+          token,
+        shortUrl: `https://pay.example.com/${invoice.id.substring(0, 8)}`,
+          expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+        },
+      });
+      paymentLinks.push(link);
+    }
+  }
+  console.log(`✅ ${paymentLinks.length} Payment Links created`);
+
+  // Create POS Sessions
+  const posSessions = [];
+  const operators = await prisma.coreUser.findMany({ take: 2 });
+  if (operators.length > 0 && posTerminal) {
+    for (let i = 0; i < 2; i++) {
+      const sessionNumber = `SESS-${now.getFullYear()}-${String(i + 1).padStart(6, '0')}`;
+      const existingSession = await prisma.corePosSession.findUnique({
+        where: { sessionNumber },
+      });
+      if (!existingSession) {
+        const session = await prisma.corePosSession.create({
+          data: {
+            terminalId: posTerminal.id,
+            operatorId: operators[i % operators.length].id,
+            sessionNumber,
+          openedAt: new Date(now.getTime() - (i * 24 * 60 * 60 * 1000)),
+          openingCash: 100000,
+          status: i === 0 ? 'open' : 'closed',
+          closingCash: i === 1 ? 150000 : null,
+          totalSales: i === 1 ? 50000 : null,
+          totalTransactions: i === 1 ? 10 : null,
+            closedAt: i === 1 ? new Date() : null,
+          },
+        });
+        posSessions.push(session);
+      }
+    }
+  }
+  console.log(`✅ ${posSessions.length} POS Sessions created`);
+
+  // Create POS Transactions
+  const posTransactions = [];
+  if (posSessions.length > 0) {
+    for (const session of posSessions) {
+      for (let i = 0; i < 3; i++) {
+        const transaction = await prisma.corePosTransaction.create({
+          data: {
+            businessId: business.id,
+            sessionId: session.id,
+            transactionNumber: `TXN-${now.getFullYear()}-${String(posTransactions.length + 1).padStart(6, '0')}`,
+            customerId: allCustomers[i % allCustomers.length].id,
+            transactionType: 'payment',
+            amount: Math.floor(Math.random() * 50000) + 10000,
+            paymentMethod: 'cash',
+            status: 'completed',
+            transactionTime: new Date(session.openedAt.getTime() + (i * 60 * 60 * 1000)),
+          },
+        });
+        posTransactions.push(transaction);
+      }
+    }
+  }
+  console.log(`✅ ${posTransactions.length} POS Transactions created`);
+
+  // Create STS Transactions
+  const stsTransactions = [];
+  for (const customer of allCustomers.filter(c => c.paymentTerms === 'prepaid').slice(0, 3)) {
+    if (customer.meterId) {
+      const transactionNumber = `STS-${now.getFullYear()}-${String(stsTransactions.length + 1).padStart(6, '0')}`;
+      const existing = await prisma.coreStsTransaction.findUnique({
+        where: { transactionNumber },
+      });
+      if (!existing) {
+        const transaction = await prisma.coreStsTransaction.create({
+          data: {
+            businessId: business.id,
+            customerId: customer.id,
+            meterId: customer.meterId,
+            transactionNumber,
+            amount: Math.floor(Math.random() * 20000) + 5000,
+            units: Math.floor(Math.random() * 100) + 50,
+            token: `token-${customer.id.substring(0, 8)}`,
+            status: 'generated',
+            transactionDate: new Date(now.getTime() - Math.floor(Math.random() * 30) * 24 * 60 * 60 * 1000),
+          },
+        });
+        stsTransactions.push(transaction);
+      }
+    }
+  }
+  console.log(`✅ ${stsTransactions.length} STS Transactions created`);
+
+  // Create Online Payments
+  const onlinePayments = [];
+  const gateways = await prisma.corePaymentGateway.findMany({ take: 1 });
+  if (gateways.length > 0) {
+    for (const invoice of invoices.slice(0, 2)) {
+      const payment = await prisma.coreOnlinePayment.create({
+        data: {
+          businessId: business.id,
+          gatewayId: gateways[0].id,
+          customerId: invoice.customerId,
+          invoiceId: invoice.id,
+          paymentReference: `ONLINE-${now.getFullYear()}-${String(onlinePayments.length + 1).padStart(6, '0')}`,
+          amount: Number(invoice.totalAmount),
+          status: 'completed',
+          initiatedAt: new Date(now.getTime() - Math.floor(Math.random() * 7) * 24 * 60 * 60 * 1000),
+          completedAt: new Date(now.getTime() - Math.floor(Math.random() * 7) * 24 * 60 * 60 * 1000),
+        },
+      });
+      onlinePayments.push(payment);
+    }
+  }
+  console.log(`✅ ${onlinePayments.length} Online Payments created`);
+
+  // Create Payment Webhooks
+  const webhooks = [];
+  if (gateways.length > 0) {
+    for (let i = 0; i < 2; i++) {
+      const webhook = await prisma.corePaymentWebhook.create({
+        data: {
+          gatewayId: gateways[0].id,
+          eventType: ['payment.success', 'payment.failed'][i],
+          payload: JSON.stringify({ event: 'test' }),
+          processed: true,
+          processedAt: new Date(),
+        },
+      });
+      webhooks.push(webhook);
+    }
+  }
+  console.log(`✅ ${webhooks.length} Payment Webhooks created`);
+
+  // Create Bank Deposits
+  const bankDeposits = [];
+  const createdBankAccounts = await prisma.coreBankAccount.findMany({
+    where: { businessId: business.id },
+    take: 2,
+  });
+  if (createdBankAccounts.length > 0) {
+    for (let i = 0; i < 3; i++) {
+      const deposit = await prisma.coreBankDeposit.create({
+        data: {
+          businessId: business.id,
+          accountId: createdBankAccounts[i % createdBankAccounts.length].id,
+          depositNumber: `DEP-${now.getFullYear()}-${String(i + 1).padStart(6, '0')}`,
+          depositDate: new Date(now.getTime() - (i * 7 * 24 * 60 * 60 * 1000)),
+          amount: Math.floor(Math.random() * 100000) + 50000,
+          referenceNumber: `REF-${i + 1}`,
+          description: `Bank deposit ${i + 1}`,
+          status: ['pending', 'matched', 'matched'][i],
+        },
+      });
+      bankDeposits.push(deposit);
+    }
+  }
+  console.log(`✅ ${bankDeposits.length} Bank Deposits created`);
+
+  console.log('✅ All billing system seed data (including optional tables) completed!');
 }
 
 main()

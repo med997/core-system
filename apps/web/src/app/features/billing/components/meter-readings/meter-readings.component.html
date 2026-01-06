@@ -1,0 +1,235 @@
+<div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <div class="flex justify-between items-center mb-4">
+    <div class="flex items-center gap-2">
+      <h2 class="text-xl font-bold">{{ 'BILLING.METER_READINGS.TITLE' | translate }}</h2>
+      <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+    </div>
+    <p-button
+      [label]="'BILLING.METER_READINGS.NEW' | translate"
+      icon="pi pi-plus"
+      (click)="onCreateReading()">
+    </p-button>
+  </div>
+
+  <!-- Filters -->
+  <div class="bg-white p-4 rounded-lg shadow mb-6">
+    <div class="grid grid-cols-4 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+          {{ 'BILLING.FROM_DATE' | translate }}
+        </label>
+        <input
+          type="date"
+          [(ngModel)]="fromDate"
+          [style]="{ width: '100%' }"
+          class="w-full p-2 border rounded"
+          (change)="loadReadings()">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+          {{ 'BILLING.TO_DATE' | translate }}
+        </label>
+        <input
+          type="date"
+          [(ngModel)]="toDate"
+          [style]="{ width: '100%' }"
+          class="w-full p-2 border rounded"
+          (change)="loadReadings()">
+      </div>
+      <div class="flex items-end">
+        <p-button
+          [label]="'BILLING.CLEAR_FILTERS' | translate"
+          icon="pi pi-filter-slash"
+          [text]="true"
+          (click)="fromDate = null; toDate = null; loadReadings()">
+        </p-button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-lg shadow">
+    <p-table [value]="readings" [loading]="loading" [paginator]="true" [rows]="20">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>{{ 'BILLING.CUSTOMER' | translate }}</th>
+          <th>{{ 'BILLING.METER_SERIAL' | translate }}</th>
+          <th>{{ 'BILLING.READING_DATE' | translate }}</th>
+          <th>{{ 'BILLING.PREVIOUS_READING' | translate }}</th>
+          <th>{{ 'BILLING.CURRENT_READING' | translate }}</th>
+          <th>{{ 'BILLING.CONSUMPTION' | translate }}</th>
+          <th>{{ 'BILLING.ACTIONS' | translate }}</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-reading>
+        <tr>
+          <td>{{ reading.customer?.name }}</td>
+          <td>{{ reading.meter?.serialNumber }}</td>
+          <td>{{ reading.readingDate | date:'short' }}</td>
+          <td>{{ reading.previousReading | number:'1.3-3' }}</td>
+          <td>{{ reading.currentReading | number:'1.3-3' }}</td>
+          <td>{{ reading.consumption | number:'1.3-3' }} kWh</td>
+          <td>
+            <div class="flex gap-1">
+              <p-button
+                icon="pi pi-eye"
+                styleClass="p-button-rounded p-button-text p-button-sm"
+                [pTooltip]="'COMMON.VIEW' | translate"
+                (click)="onViewReading(reading)">
+              </p-button>
+              <p-button
+                *ngIf="!reading.isVerified"
+                icon="pi pi-check"
+                styleClass="p-button-rounded p-button-text p-button-sm p-button-success"
+                [pTooltip]="'BILLING.METER_READINGS.APPROVE' | translate"
+                (click)="approveReading(reading)">
+              </p-button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="7" class="text-center py-8 text-gray-500">
+            {{ 'BILLING.METER_READINGS.NO_READINGS' | translate }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  <!-- Reading Form Dialog -->
+  <p-dialog
+    [(visible)]="readingDialog"
+    [header]="(selectedReading ? ('BILLING.METER_READINGS.EDIT' | translate) : ('BILLING.METER_READINGS.NEW' | translate))"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '800px' }"
+    [contentStyle]="{ overflow: 'auto' }"
+    (onHide)="selectedReading = null">
+    <form class="p-fluid space-y-6" (ngSubmit)="saveReading()">
+      <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+        {{ 'BILLING.METER_READINGS.FORM.BASIC_INFO' | translate }}
+      </h3>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.CUSTOMER' | translate }} *
+          </label>
+          <p-select
+            [(ngModel)]="readingForm.customerId"
+            [name]="'customerId'"
+            [options]="customerOptions"
+            [placeholder]="'BILLING.SELECT_CUSTOMER' | translate"
+            [filter]="true"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+            (onChange)="onCustomerChange()"
+            required>
+          </p-select>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.METER' | translate }} *
+          </label>
+          <p-select
+            [(ngModel)]="readingForm.meterId"
+            [name]="'meterId'"
+            [options]="meterOptions"
+            [placeholder]="'BILLING.SELECT_METER' | translate"
+            [filter]="true"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full"
+            required>
+          </p-select>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.READING_DATE' | translate }} *
+          </label>
+          <p-datepicker
+            [(ngModel)]="readingForm.readingDate"
+            [name]="'readingDate'"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            class="w-full"
+            required>
+          </p-datepicker>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.READING_METHOD' | translate }}
+          </label>
+          <p-select
+            [(ngModel)]="readingForm.readingMethod"
+            [name]="'readingMethod'"
+            [options]="readingMethodOptions"
+            [placeholder]="'BILLING.SELECT_METHOD' | translate"
+            optionLabel="label"
+            optionValue="value"
+            class="w-full">
+          </p-select>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.PREVIOUS_READING' | translate }}
+          </label>
+          <p-inputNumber
+            [(ngModel)]="readingForm.previousReading"
+            [name]="'previousReading'"
+            [min]="0"
+            [maxFractionDigits]="3"
+            class="w-full">
+          </p-inputNumber>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.CURRENT_READING' | translate }} *
+          </label>
+          <p-inputNumber
+            [(ngModel)]="readingForm.currentReading"
+            [name]="'currentReading'"
+            [min]="0"
+            [maxFractionDigits]="3"
+            class="w-full"
+            required>
+          </p-inputNumber>
+        </div>
+        <div class="field md:col-span-2">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'BILLING.NOTES' | translate }}
+          </label>
+          <textarea
+            pInputTextarea
+            [(ngModel)]="readingForm.notes"
+            [name]="'notes'"
+            [rows]="3"
+            class="w-full"
+            [placeholder]="'BILLING.NOTES_PLACEHOLDER' | translate">
+          </textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-4">
+        <p-button
+          type="button"
+          [label]="'COMMON.CANCEL' | translate"
+          icon="pi pi-times"
+          styleClass="p-button-text"
+          (click)="readingDialog = false">
+        </p-button>
+        <p-button
+          type="submit"
+          [label]="'COMMON.SAVE' | translate"
+          icon="pi pi-check"
+          [disabled]="!readingForm.meterId || !readingForm.readingDate || !readingForm.currentReading">
+        </p-button>
+      </div>
+    </form>
+  </p-dialog>
+</div>
+

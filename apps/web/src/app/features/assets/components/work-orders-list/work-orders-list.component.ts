@@ -1,10 +1,8 @@
-import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ToastModule } from 'primeng/toast';
-import { TagModule } from 'primeng/tag';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -13,19 +11,18 @@ import { MessageService } from 'primeng/api';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-work-orders-list',
   standalone: true,
   imports: [
     CommonModule,
-    TableModule,
     ButtonModule,
     DialogModule,
     ToastModule,
-    TagModule,
     InputTextModule,
     InputNumberModule,
     DatePickerModule,
@@ -33,86 +30,13 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     FormsModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="space-y-8 animate-fade-in">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-3 mb-1">
-            <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
-              <i class="pi pi-list-check text-xl"></i>
-            </div>
-            <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'ASSETS.WORK_ORDERS.TITLE' | translate }}</h1>
-            <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-          </div>
-          <p class="text-surface-500 text-lg ms-14">{{ 'ASSETS.WORK_ORDERS.SUBTITLE' | translate }}</p>
-        </div>
-        <p-button 
-          [label]="'ASSETS.WORK_ORDERS.NEW_WORK_ORDER' | translate" 
-          icon="pi pi-plus" 
-          (onClick)="openNew()" 
-          styleClass="p-button-primary shadow-lg shadow-primary-500/20">
-        </p-button>
-      </div>
 
-      <div class="glass-panel rounded-2xl p-6 border border-surface-200/50">
-        <p-table 
-          [value]="workOrders" 
-          [tableStyle]="{ 'min-width': '50rem' }" 
-          styleClass="p-datatable-sm"
-          [loading]="loading">
-          
-          <ng-template pTemplate="header">
-            <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
-              <th class="p-4 font-semibold">{{ 'ASSETS.WORK_ORDERS.WORK_ORDER_NUMBER' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'ASSETS.WORK_ORDERS.ORDER_TYPE' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'ASSETS.WORK_ORDERS.STATUS' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'ASSETS.WORK_ORDERS.SCHEDULED_START' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'ASSETS.WORK_ORDERS.TOTAL_COST' | translate }}</th>
-              <th class="p-4 font-semibold text-end">{{ 'COMMON.ACTIONS' | translate }}</th>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="body" let-order>
-            <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0 group">
-              <td class="p-4 font-mono text-sm">{{ order.workOrderNumber || order.id }}</td>
-              <td class="p-4">{{ order.orderType || '-' }}</td>
-              <td class="p-4">
-                <p-tag [value]="order.status" [severity]="getStatusSeverity(order.status)"></p-tag>
-              </td>
-              <td class="p-4">{{ order.scheduledStart | date:'short' }}</td>
-              <td class="p-4">{{ order.totalCost | number:'1.2-2' }}</td>
-              <td class="p-4 text-end">
-                <button 
-                  (click)="editOrder(order)" 
-                  class="p-2 text-surface-400 hover:text-primary-600 transition-colors opacity-0 group-hover:opacity-100">
-                  <i class="pi pi-pencil"></i>
-                </button>
-                <button 
-                  (click)="completeOrder(order)" 
-                  *ngIf="order.status !== 'completed'"
-                  class="p-2 text-surface-400 hover:text-success-600 transition-colors opacity-0 group-hover:opacity-100 ms-2">
-                  <i class="pi pi-check"></i>
-                </button>
-              </td>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="emptymessage">
-            <tr>
-              <td colspan="6" class="py-12 text-center text-surface-500">
-                <div class="flex flex-col items-center">
-                  <div class="w-16 h-16 bg-surface-100 rounded-full flex items-center justify-center mb-4 text-surface-300">
-                    <i class="pi pi-inbox text-3xl"></i>
-                  </div>
-                  <p class="font-medium text-lg">{{ 'ASSETS.WORK_ORDERS.NO_ORDERS' | translate }}</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -227,14 +151,14 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `
 })
 export class WorkOrdersListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['assets-work-orders'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
 
-  workOrders: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentOrder: any = {};
 
@@ -247,26 +171,133 @@ export class WorkOrdersListComponent implements OnInit {
     { label: 'Closed', value: 'closed' },
   ];
 
+  tableConfig!: BaseTableConfig;
+
   async ngOnInit() {
-    await this.loadWorkOrders();
+    this.initializeTableConfig();
   }
 
-  async loadWorkOrders() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.assets.workOrders.findAll.query({});
-      this.workOrders = result || [];
-    } catch (error) {
-      console.error('Error loading work orders:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('ASSETS.WORK_ORDERS.FAILED_TO_LOAD'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-list-check',
+        title: 'ASSETS.WORK_ORDERS.TITLE',
+        subtitle: 'ASSETS.WORK_ORDERS.SUBTITLE',
+        addButton: {
+          label: 'ASSETS.WORK_ORDERS.NEW_WORK_ORDER',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'workOrderNumber',
+          header: 'ASSETS.WORK_ORDERS.WORK_ORDER_NUMBER',
+          type: 'custom',
+          sortable: true,
+          template: (row: any, field: string) => row.workOrderNumber || row.id,
+        },
+        {
+          field: 'orderType',
+          header: 'ASSETS.WORK_ORDERS.ORDER_TYPE',
+          type: 'text',
+          sortable: false,
+        },
+        {
+          field: 'status',
+          header: 'ASSETS.WORK_ORDERS.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              draft: 'secondary',
+              approved: 'info',
+              assigned: 'warn',
+              in_progress: 'warn',
+              completed: 'success',
+              closed: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+        },
+        {
+          field: 'scheduledStart',
+          header: 'ASSETS.WORK_ORDERS.SCHEDULED_START',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'totalCost',
+          header: 'ASSETS.WORK_ORDERS.TOTAL_COST',
+          type: 'number',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'status',
+          type: 'select',
+          label: 'ASSETS.WORK_ORDERS.STATUS',
+          placeholder: 'COMMON.ALL',
+          options: this.statusOptions.map((o: any) => ({
+            label: o.label,
+            value: o.value,
+          })),
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.editOrder(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'ASSETS.WORK_ORDERS.COMPLETE',
+          handler: (row: any) => this.completeOrder(row),
+          visible: (row: any) => row.status !== 'completed',
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {
+            status: params.status || undefined,
+            page: params.page || 1,
+            limit: params.limit || 20,
+          };
+          const result: any = await this.trpc.client.assets.workOrders.findAll.query(queryParams);
+          // API might return array or { items, total }
+          if (Array.isArray(result)) {
+            return {
+              items: result || [],
+              total: result?.length || 0,
+            };
+          }
+          return {
+            items: result?.items || result || [],
+            total: result?.total || result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading work orders:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('ASSETS.WORK_ORDERS.FAILED_TO_LOAD'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ASSETS.WORK_ORDERS.NO_ORDERS',
+    };
+    this.cdr.detectChanges();
   }
 
   openNew() {
@@ -297,7 +328,7 @@ export class WorkOrdersListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadWorkOrders();
+      this.baseTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -319,7 +350,7 @@ export class WorkOrdersListComponent implements OnInit {
           summary: this.translate.instant('COMMON.SUCCESS'),
           detail: this.translate.instant('ASSETS.WORK_ORDERS.ORDER_COMPLETED'),
         });
-      await this.loadWorkOrders();
+      this.baseTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',

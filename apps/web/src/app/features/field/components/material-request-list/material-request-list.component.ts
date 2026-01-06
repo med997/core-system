@@ -1,23 +1,17 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { Select } from 'primeng/select';
-import { TooltipModule } from 'primeng/tooltip';
-import { TagModule } from 'primeng/tag';
-import { DatePickerModule } from 'primeng/datepicker';
-import { CardModule } from 'primeng/card';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
 import { MaterialRequestFormComponent } from '../material-request-form/material-request-form.component';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent } from '../../../../shared/components/base-table/base-table.component';
+import { BaseTableConfig } from '../../../../shared/components/base-table/base-table.types';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -28,18 +22,11 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
     ButtonModule,
     DialogModule,
-    InputTextModule,
-    Select,
     FormsModule,
-    TooltipModule,
-    TagModule,
-    DatePickerModule,
-    CardModule,
     MaterialRequestFormComponent,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './material-request-list.component.html',
@@ -54,64 +41,141 @@ export class MaterialRequestListComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
-  requests: any[] = [];
-  loading = false;
   formDialogVisible = false;
   currentRequest: any = null;
-  selectedStatus: string | null = null;
-  startDate: Date | null = null;
-  endDate: Date | null = null;
-  searchTerm = '';
 
-  statuses: any[] = [];
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
-    this.initOptions();
-    await this.loadRequests();
+    this.initTableConfig();
+    this.cdr.detectChanges();
   }
 
-  initOptions() {
-    this.statuses = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.MATERIAL_REQUESTS.STATUS.PENDING'), value: 'pending' },
-      { label: this.translate.instant('FIELD.MATERIAL_REQUESTS.STATUS.APPROVED'), value: 'approved' },
-      { label: this.translate.instant('FIELD.MATERIAL_REQUESTS.STATUS.ISSUED'), value: 'issued' },
-      { label: this.translate.instant('FIELD.MATERIAL_REQUESTS.STATUS.PARTIALLY_ISSUED'), value: 'partially_issued' },
-      { label: this.translate.instant('FIELD.MATERIAL_REQUESTS.STATUS.COMPLETED'), value: 'completed' },
-      { label: this.translate.instant('FIELD.MATERIAL_REQUESTS.STATUS.CANCELLED'), value: 'cancelled' },
-    ];
-  }
-
-  async loadRequests() {
-    this.loading = true;
-    try {
-      const result = await this.trpc.client.field.materialRequests.findAll.query({
-        status: this.selectedStatus || undefined,
-        startDate: this.startDate || undefined,
-        endDate: this.endDate || undefined,
-        searchTerm: this.searchTerm || undefined,
-      });
-      this.requests = result || [];
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      console.error('Error loading material requests:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('FIELD.MATERIAL_REQUESTS.ERRORS.LOAD_FAILED'),
-        detail: error.message || 'Unknown error',
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
-  }
-
-  onFilterChange() {
-    this.loadRequests();
-  }
-
-  onSearch() {
-    this.loadRequests();
+  initTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-shopping-bag',
+        title: 'FIELD.MATERIAL_REQUESTS.TITLE',
+        subtitle: 'FIELD.MATERIAL_REQUESTS.SUBTITLE',
+        addButton: {
+          label: 'FIELD.MATERIAL_REQUESTS.ADD_NEW',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        { field: 'requestNumber', header: 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_NUMBER', type: 'text', sortable: true },
+        {
+          field: 'requestDate',
+          header: 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_DATE',
+          type: 'date',
+          sortable: true,
+        },
+        {
+          field: 'operation',
+          header: 'FIELD.MATERIAL_REQUESTS.TABLE.OPERATION',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            return row.operation?.operationNumber || '-';
+          },
+        },
+        {
+          field: 'requester',
+          header: 'FIELD.MATERIAL_REQUESTS.TABLE.REQUESTED_BY',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => {
+            return row.requester?.name || '-';
+          },
+        },
+        {
+          field: 'status',
+          header: 'FIELD.MATERIAL_REQUESTS.TABLE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => 'FIELD.MATERIAL_REQUESTS.STATUS.' + value.toUpperCase(),
+          tagSeverity: (value: any) => this.getStatusSeverity(value),
+        },
+      ],
+      filters: [
+        {
+          field: 'searchTerm',
+          type: 'text',
+          label: 'COMMON.SEARCH',
+          placeholder: 'FIELD.MATERIAL_REQUESTS.SEARCH_PLACEHOLDER',
+          icon: 'pi pi-search',
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'FIELD.MATERIAL_REQUESTS.TABLE.STATUS',
+          placeholder: 'COMMON.ALL',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.MATERIAL_REQUESTS.STATUS.PENDING', value: 'pending' },
+            { label: 'FIELD.MATERIAL_REQUESTS.STATUS.APPROVED', value: 'approved' },
+            { label: 'FIELD.MATERIAL_REQUESTS.STATUS.ISSUED', value: 'issued' },
+            { label: 'FIELD.MATERIAL_REQUESTS.STATUS.PARTIALLY_ISSUED', value: 'partially_issued' },
+            { label: 'FIELD.MATERIAL_REQUESTS.STATUS.COMPLETED', value: 'completed' },
+            { label: 'FIELD.MATERIAL_REQUESTS.STATUS.CANCELLED', value: 'cancelled' },
+          ],
+        },
+        {
+          field: 'requestDate',
+          type: 'daterange',
+          label: 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_DATE',
+          placeholder: 'COMMON.SELECT_DATE',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'FIELD.MATERIAL_REQUESTS.ACTIONS.VIEW',
+          handler: (row: any) => this.viewRequest(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'FIELD.MATERIAL_REQUESTS.ACTIONS.APPROVE',
+          handler: (row: any) => this.approveRequest(row),
+          visible: (row: any) => row.status === 'pending',
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'FIELD.MATERIAL_REQUESTS.ACTIONS.DELETE',
+          handler: (row: any) => this.deleteRequest(row),
+          visible: (row: any) => row.status === 'pending',
+        },
+      ],
+      apiQuery: async (params: any) => {
+        // API returns array, so we need to adapt it
+        const result = await this.trpc.client.field.materialRequests.findAll.query({
+          status: params.status || undefined,
+          startDate: params.requestDateFrom || undefined,
+          endDate: params.requestDateTo || undefined,
+          searchTerm: params.searchTerm || undefined,
+        });
+        
+        // Adapt array response to { items, total } format
+        const items = Array.isArray(result) ? result : [];
+        return {
+          items,
+          total: items.length,
+        };
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50],
+      },
+      emptyMessage: 'FIELD.MATERIAL_REQUESTS.NO_REQUESTS',
+    };
   }
 
   openNew() {
@@ -137,7 +201,9 @@ export class MaterialRequestListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('FIELD.MATERIAL_REQUESTS.APPROVE_SUCCESS'),
           });
-          await this.loadRequests();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -163,7 +229,9 @@ export class MaterialRequestListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('FIELD.MATERIAL_REQUESTS.DELETE_SUCCESS'),
           });
-          await this.loadRequests();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -189,11 +257,12 @@ export class MaterialRequestListComponent implements OnInit {
 
   onFormSaved() {
     this.formDialogVisible = false;
-    this.loadRequests();
+    if (this.baseTable) {
+      this.baseTable.reload();
+    }
   }
 
   onFormCancelled() {
     this.formDialogVisible = false;
   }
 }
-

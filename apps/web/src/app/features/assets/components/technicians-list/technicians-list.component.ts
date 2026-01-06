@@ -1,6 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ToastModule } from 'primeng/toast';
@@ -9,15 +8,15 @@ import { MessageService } from 'primeng/api';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 
 @Component({
   selector: 'app-technicians-list',
   standalone: true,
   imports: [
     CommonModule,
-    TableModule,
     ButtonModule,
     DialogModule,
     ToastModule,
@@ -25,64 +24,13 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     FormsModule,
     ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService],
   template: `
     <div class="space-y-8 animate-fade-in">
-      <div class="flex items-center justify-between">
-        <div>
-          <div class="flex items-center gap-3 mb-1">
-            <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
-              <i class="pi pi-user text-xl"></i>
-            </div>
-            <h1 class="text-3xl font-bold text-surface-900 tracking-tight">{{ 'ASSETS.TECHNICIANS.TITLE' | translate }}</h1>
-            <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
-          </div>
-          <p class="text-surface-500 text-lg ms-14">{{ 'ASSETS.TECHNICIANS.SUBTITLE' | translate }}</p>
-        </div>
-        <p-button 
-          [label]="'ASSETS.TECHNICIANS.NEW_TECHNICIAN' | translate" 
-          icon="pi pi-plus" 
-          (onClick)="openNew()" 
-          styleClass="p-button-primary shadow-lg shadow-primary-500/20">
-        </p-button>
-      </div>
 
-      <div class="glass-panel rounded-2xl p-6 border border-surface-200/50">
-        <p-table 
-          [value]="technicians" 
-          [tableStyle]="{ 'min-width': '50rem' }" 
-          styleClass="p-datatable-sm"
-          [loading]="loading">
-          
-          <ng-template pTemplate="header">
-            <tr class="text-surface-500 text-xs uppercase tracking-wider border-b border-surface-200">
-              <th class="p-4 font-semibold">{{ 'ASSETS.TECHNICIANS.TECHNICIAN_CODE' | translate }}</th>
-              <th class="p-4 font-semibold">{{ 'ASSETS.TECHNICIANS.NAME' | translate }}</th>
-              <th class="p-4 font-semibold text-end">{{ 'COMMON.ACTIONS' | translate }}</th>
-            </tr>
-          </ng-template>
-
-          <ng-template pTemplate="body" let-technician>
-            <tr class="hover:bg-surface-50/50 transition-colors border-b border-surface-100 last:border-0 group">
-              <td class="p-4 font-mono text-sm">{{ technician.code }}</td>
-              <td class="p-4">{{ technician.name }}</td>
-              <td class="p-4 text-end">
-                <button 
-                  (click)="editTechnician(technician)" 
-                  class="p-2 text-surface-400 hover:text-primary-600 transition-colors opacity-0 group-hover:opacity-100">
-                  <i class="pi pi-pencil"></i>
-                </button>
-                <button 
-                  (click)="deleteTechnician(technician)" 
-                  class="p-2 text-surface-400 hover:text-red-600 transition-colors opacity-0 group-hover:opacity-100 ms-2">
-                  <i class="pi pi-trash"></i>
-                </button>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
-      </div>
+      <app-base-table #baseTable [config]="tableConfig"></app-base-table>
 
       <p-dialog 
         [(visible)]="dialogVisible" 
@@ -180,37 +128,109 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   `
 })
 export class TechniciansListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['assets-technicians'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
 
-  technicians: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentTechnician: any = {};
 
+  tableConfig!: BaseTableConfig;
+
   async ngOnInit() {
-    await this.loadTechnicians();
+    this.initializeTableConfig();
   }
 
-  async loadTechnicians() {
-    try {
-      this.loading = true;
-      const result = await this.trpc.client.assets.technicians.findAll.query({});
-      this.technicians = result || [];
-    } catch (error) {
-      console.error('Error loading technicians:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('ERROR'),
-        detail: 'Failed to load technicians',
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-user',
+        title: 'ASSETS.TECHNICIANS.TITLE',
+        subtitle: 'ASSETS.TECHNICIANS.SUBTITLE',
+        addButton: {
+          label: 'ASSETS.TECHNICIANS.NEW_TECHNICIAN',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'code',
+          header: 'ASSETS.TECHNICIANS.TECHNICIAN_CODE',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'ASSETS.TECHNICIANS.NAME',
+          type: 'text',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'search',
+          type: 'text',
+          label: 'ASSETS.TECHNICIANS.SEARCH',
+          placeholder: 'ASSETS.TECHNICIANS.SEARCH_PLACEHOLDER',
+        },
+      ],
+      actions: [
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.editTechnician(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.deleteTechnician(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {
+            search: params.search || undefined,
+            page: params.page || 1,
+            limit: params.limit || 20,
+          };
+          const result: any = await this.trpc.client.assets.technicians.findAll.query(queryParams);
+          // API might return array or { items, total }
+          if (Array.isArray(result)) {
+            return {
+              items: result || [],
+              total: result?.length || 0,
+            };
+          }
+          return {
+            items: result?.items || result || [],
+            total: result?.total || result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading technicians:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('ERROR'),
+            detail: 'Failed to load technicians',
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 20,
+        rowsPerPageOptions: [10, 20, 50, 100],
+      },
+      emptyMessage: 'ASSETS.TECHNICIANS.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   openNew() {
@@ -241,7 +261,7 @@ export class TechniciansListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadTechnicians();
+      this.baseTable?.reload();
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -260,7 +280,7 @@ export class TechniciansListComponent implements OnInit {
           summary: this.translate.instant('SUCCESS'),
           detail: 'Technician deleted',
         });
-        await this.loadTechnicians();
+        this.baseTable?.reload();
       } catch (error: any) {
         this.messageService.add({
           severity: 'error',

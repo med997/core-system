@@ -1,21 +1,19 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ButtonModule } from 'primeng/button';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { DatePickerModule } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
-import { TooltipModule } from 'primeng/tooltip';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent, BaseTableConfig } from '../../../../shared/components/base-table';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -24,24 +22,24 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
   imports: [
     CommonModule,
     TranslateModule,
+    ButtonModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
-    ButtonModule,
     DialogModule,
     InputTextModule,
     TextareaModule,
     DatePickerModule,
     Select,
     FormsModule,
-    TooltipModule,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './employee-list.component.html',
   styleUrls: ['./employee-list.component.scss']
 })
 export class EmployeeListComponent implements OnInit {
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+
   screenInfo = SCREEN_INFO_DATA['hr-employees'];
   private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
@@ -50,20 +48,18 @@ export class EmployeeListComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
-  employees: any[] = [];
   departments: any[] = [];
+  employees: any[] = [];
   positions: any[] = [];
   filteredPositions: any[] = [];
   branches: any[] = [];
   stations: any[] = [];
-  loading = false;
   dialogVisible = false;
   currentEmployee: any = {
     employmentDetail: {}
   };
-  selectedDepartmentId: string | null = null;
-  selectedStatus: string | null = null;
-  searchTerm = '';
+
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
     await this.loadBranches();
@@ -71,6 +67,7 @@ export class EmployeeListComponent implements OnInit {
     await this.loadDepartments();
     await this.loadPositions();
     await this.loadEmployees();
+    this.initializeTableConfig();
   }
 
   async loadBranches() {
@@ -97,6 +94,16 @@ export class EmployeeListComponent implements OnInit {
     try {
       const result = await this.trpc.client.hr.departments.findAll.query({});
       this.departments = result || [];
+      // Update filter options after departments are loaded
+      if (this.tableConfig) {
+        const departmentFilter = this.tableConfig.filters.find(f => f.field === 'departmentId');
+        if (departmentFilter) {
+          departmentFilter.options = this.departments.map((d: any) => ({
+            label: d.name,
+            value: d.id,
+          }));
+        }
+      }
       this.cdr.detectChanges();
     } catch (error) {
       console.error('Error loading departments:', error);
@@ -115,27 +122,158 @@ export class EmployeeListComponent implements OnInit {
 
   async loadEmployees() {
     try {
-      this.loading = true;
-      const queryParams: any = {};
-      if (this.selectedDepartmentId) {
-        queryParams.departmentId = this.selectedDepartmentId;
-      }
-      if (this.selectedStatus) {
-        queryParams.status = this.selectedStatus;
-      }
-      const result = await this.trpc.client.hr.employees.findAll.query(queryParams);
+      const result = await this.trpc.client.hr.employees.findAll.query({});
       this.employees = result || [];
+      this.cdr.detectChanges();
     } catch (error) {
       console.error('Error loading employees:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('COMMON.ERROR'),
-        detail: this.translate.instant('HR.EMPLOYEES.ERROR_LOADING'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
     }
+  }
+
+  initializeTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-users',
+        title: 'HR.EMPLOYEES.TITLE',
+        subtitle: 'HR.EMPLOYEES.SUBTITLE',
+        addButton: {
+          label: 'HR.EMPLOYEES.ADD',
+          handler: () => this.onAdd(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        {
+          field: 'employeeNumber',
+          header: 'HR.EMPLOYEES.EMPLOYEE_NUMBER',
+          type: 'text',
+          sortable: true,
+        },
+        {
+          field: 'name',
+          header: 'HR.EMPLOYEES.NAME',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => this.getEmployeeFullName(row),
+        },
+        {
+          field: 'department',
+          header: 'HR.EMPLOYEES.DEPARTMENT',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => this.getDepartmentName(row),
+        },
+        {
+          field: 'position',
+          header: 'HR.EMPLOYEES.POSITION',
+          type: 'custom',
+          sortable: false,
+          template: (row: any) => this.getPositionName(row),
+        },
+        {
+          field: 'status',
+          header: 'HR.EMPLOYEES.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagSeverity: (value: any) => {
+            const map: Record<string, 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | null> = {
+              active: 'success',
+              inactive: 'warn',
+              terminated: 'danger',
+              suspended: 'secondary',
+            };
+            return map[value] || 'secondary';
+          },
+          tagValueKey: (value: any) => {
+            const map: Record<string, string> = {
+              active: 'HR.EMPLOYEES.STATUS_ACTIVE',
+              inactive: 'HR.EMPLOYEES.STATUS_INACTIVE',
+              terminated: 'HR.EMPLOYEES.STATUS_TERMINATED',
+              suspended: 'HR.EMPLOYEES.STATUS_SUSPENDED',
+            };
+            return map[value] || value;
+          },
+        },
+      ],
+      filters: [
+        {
+          field: 'departmentId',
+          type: 'select',
+          label: 'HR.EMPLOYEES.FILTER_DEPARTMENT',
+          placeholder: 'HR.EMPLOYEES.FILTER_DEPARTMENT',
+          options: this.departments.map((d: any) => ({
+            label: d.name,
+            value: d.id,
+          })),
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'HR.EMPLOYEES.FILTER_STATUS',
+          placeholder: 'HR.EMPLOYEES.FILTER_STATUS',
+          options: [
+            { label: 'HR.EMPLOYEES.STATUS_ACTIVE', value: 'active' },
+            { label: 'HR.EMPLOYEES.STATUS_INACTIVE', value: 'inactive' },
+            { label: 'HR.EMPLOYEES.STATUS_TERMINATED', value: 'terminated' },
+            { label: 'HR.EMPLOYEES.STATUS_SUSPENDED', value: 'suspended' },
+          ],
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'COMMON.VIEW',
+          handler: (row: any) => this.onView(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'COMMON.EDIT',
+          handler: (row: any) => this.onEdit(row),
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'COMMON.DELETE',
+          handler: (row: any) => this.onDelete(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        try {
+          const queryParams: any = {};
+          if (params.departmentId) {
+            queryParams.departmentId = params.departmentId;
+          }
+          if (params.status) {
+            queryParams.status = params.status;
+          }
+          const result = await this.trpc.client.hr.employees.findAll.query(queryParams);
+          // API returns array directly, wrap it in { items, total } format
+          return {
+            items: result || [],
+            total: result?.length || 0,
+          };
+        } catch (error) {
+          console.error('Error loading employees:', error);
+          this.messageService.add({
+            severity: 'error',
+            summary: this.translate.instant('COMMON.ERROR'),
+            detail: this.translate.instant('HR.EMPLOYEES.ERROR_LOADING'),
+          });
+          return { items: [], total: 0 };
+        }
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50, 100],
+      },
+      emptyMessage: 'HR.EMPLOYEES.NO_DATA',
+    };
+    this.cdr.detectChanges();
   }
 
   onAdd() {
@@ -254,7 +392,7 @@ export class EmployeeListComponent implements OnInit {
             summary: this.translate.instant('COMMON.SUCCESS'),
             detail: this.translate.instant('HR.EMPLOYEES.DELETE_SUCCESS'),
           });
-          await this.loadEmployees();
+          this.baseTable?.reload();
         } catch (error) {
           this.messageService.add({
             severity: 'error',
@@ -371,7 +509,7 @@ export class EmployeeListComponent implements OnInit {
         });
       }
       this.dialogVisible = false;
-      await this.loadEmployees();
+      this.baseTable?.reload();
     } catch (error: any) {
       console.error('Error saving employee:', error);
       this.messageService.add({
@@ -394,10 +532,6 @@ export class EmployeeListComponent implements OnInit {
 
   getPositionName(employee: any): string {
     return employee.employmentDetail?.position?.title || '-';
-  }
-
-  onFilterChange() {
-    this.loadEmployees();
   }
 }
 

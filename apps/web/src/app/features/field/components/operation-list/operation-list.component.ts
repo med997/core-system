@@ -1,22 +1,17 @@
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { Select } from 'primeng/select';
-import { TooltipModule } from 'primeng/tooltip';
-import { TagModule } from 'primeng/tag';
-import { CardModule } from 'primeng/card';
 import { TrpcService } from '../../../../core/trpc/trpc.service';
 import { FormsModule } from '@angular/forms';
 import { OperationFormComponent } from '../operation-form/operation-form.component';
-import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { BaseTableComponent } from '../../../../shared/components/base-table/base-table.component';
+import { BaseTableConfig } from '../../../../shared/components/base-table/base-table.types';
 import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
@@ -27,17 +22,11 @@ import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
     TranslateModule,
     ToastModule,
     ConfirmDialogModule,
-    TableModule,
     ButtonModule,
     DialogModule,
-    InputTextModule,
-    Select,
     FormsModule,
-    TooltipModule,
-    TagModule,
-    CardModule,
     OperationFormComponent,
-    ScreenInfoDialogComponent,
+    BaseTableComponent,
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './operation-list.component.html',
@@ -52,54 +41,192 @@ export class OperationListComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
 
-  operations: any[] = [];
-  loading = false;
-  dialogVisible = false;
   formDialogVisible = false;
   currentOperation: any = null;
-  selectedOperationType: string | null = null;
-  selectedStatus: string | null = null;
-  selectedPriority: string | null = null;
-  searchTerm = '';
 
-  operationTypes: any[] = [];
-  statuses: any[] = [];
-  priorities: any[] = [];
+  @ViewChild(BaseTableComponent) baseTable!: BaseTableComponent;
+  tableConfig!: BaseTableConfig;
 
   async ngOnInit() {
-    this.initOptions();
-    await this.loadOperations();
+    this.initTableConfig();
+    this.cdr.detectChanges();
   }
 
-  async loadOperations() {
-    this.loading = true;
-    try {
-      const result = await this.trpc.client.field.operations.findAll.query({
-        operationType: (this.selectedOperationType as any) || undefined,
-        status: (this.selectedStatus as any) || undefined,
-        priority: (this.selectedPriority as any) || undefined,
-      });
-      this.operations = result || [];
-      this.cdr.detectChanges();
-    } catch (error: any) {
-      console.error('Error loading operations:', error);
-      this.messageService.add({
-        severity: 'error',
-        summary: this.translate.instant('FIELD.OPERATIONS.ERRORS.LOAD_FAILED'),
-        detail: error.message || this.translate.instant('FIELD.OPERATIONS.ERRORS.UNKNOWN_ERROR'),
-      });
-    } finally {
-      this.loading = false;
-      this.cdr.detectChanges();
-    }
-  }
-
-  onFilterChange() {
-    this.loadOperations();
-  }
-
-  onSearch() {
-    this.loadOperations();
+  initTableConfig() {
+    this.tableConfig = {
+      header: {
+        icon: 'pi pi-cog',
+        title: 'FIELD.OPERATIONS.TITLE',
+        subtitle: 'FIELD.OPERATIONS.SUBTITLE',
+        addButton: {
+          label: 'FIELD.OPERATIONS.ADD_NEW',
+          handler: () => this.openNew(),
+        },
+        screenInfo: this.screenInfo,
+      },
+      columns: [
+        { field: 'operationNumber', header: 'FIELD.OPERATIONS.TABLE.OPERATION_NUMBER', type: 'text', sortable: true },
+        {
+          field: 'operationType',
+          header: 'FIELD.OPERATIONS.TABLE.TYPE',
+          type: 'custom',
+          sortable: true,
+          template: ((translate: TranslateService) => (row: any) => {
+            return `<span>${translate.instant('FIELD.OPERATIONS.TYPES.' + row.operationType.toUpperCase())}</span>`;
+          })(this.translate),
+        },
+        { field: 'title', header: 'FIELD.OPERATIONS.TABLE.TITLE', type: 'text', sortable: true },
+        {
+          field: 'status',
+          header: 'FIELD.OPERATIONS.TABLE.STATUS',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => 'FIELD.OPERATIONS.STATUS.' + value.toUpperCase(),
+          tagSeverity: (value: any) => this.getStatusSeverity(value),
+        },
+        {
+          field: 'priority',
+          header: 'FIELD.OPERATIONS.TABLE.PRIORITY',
+          type: 'tag',
+          sortable: true,
+          tagValueKey: (value: any) => 'FIELD.OPERATIONS.PRIORITY.' + value.toUpperCase(),
+          tagSeverity: (value: any) => this.getPrioritySeverity(value),
+        },
+        {
+          field: 'scheduledDate',
+          header: 'FIELD.OPERATIONS.TABLE.SCHEDULED_DATE',
+          type: 'date',
+          sortable: true,
+        },
+      ],
+      filters: [
+        {
+          field: 'operationType',
+          type: 'select',
+          label: 'FIELD.OPERATIONS.FILTERS.TYPE',
+          placeholder: 'FIELD.OPERATIONS.FILTERS.ALL_TYPES',
+          icon: 'pi pi-filter',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.OPERATIONS.TYPES.INSTALLATION', value: 'installation' },
+            { label: 'FIELD.OPERATIONS.TYPES.MAINTENANCE', value: 'maintenance' },
+            { label: 'FIELD.OPERATIONS.TYPES.INSPECTION', value: 'inspection' },
+            { label: 'FIELD.OPERATIONS.TYPES.DISCONNECTION', value: 'disconnection' },
+            { label: 'FIELD.OPERATIONS.TYPES.RECONNECTION', value: 'reconnection' },
+            { label: 'FIELD.OPERATIONS.TYPES.METER_READING', value: 'meter_reading' },
+            { label: 'FIELD.OPERATIONS.TYPES.COLLECTION', value: 'collection' },
+          ],
+        },
+        {
+          field: 'status',
+          type: 'select',
+          label: 'FIELD.OPERATIONS.FILTERS.STATUS',
+          placeholder: 'FIELD.OPERATIONS.FILTERS.ALL_STATUSES',
+          icon: 'pi pi-info-circle',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.OPERATIONS.STATUS.DRAFT', value: 'draft' },
+            { label: 'FIELD.OPERATIONS.STATUS.SCHEDULED', value: 'scheduled' },
+            { label: 'FIELD.OPERATIONS.STATUS.ASSIGNED', value: 'assigned' },
+            { label: 'FIELD.OPERATIONS.STATUS.IN_PROGRESS', value: 'in_progress' },
+            { label: 'FIELD.OPERATIONS.STATUS.WAITING_CUSTOMER_CABLE', value: 'waiting_customer_cable' },
+            { label: 'FIELD.OPERATIONS.STATUS.ON_HOLD', value: 'on_hold' },
+            { label: 'FIELD.OPERATIONS.STATUS.COMPLETED', value: 'completed' },
+            { label: 'FIELD.OPERATIONS.STATUS.CANCELLED', value: 'cancelled' },
+            { label: 'FIELD.OPERATIONS.STATUS.REJECTED', value: 'rejected' },
+          ],
+        },
+        {
+          field: 'priority',
+          type: 'select',
+          label: 'FIELD.OPERATIONS.FILTERS.PRIORITY',
+          placeholder: 'FIELD.OPERATIONS.FILTERS.ALL_PRIORITIES',
+          icon: 'pi pi-exclamation-triangle',
+          options: [
+            { label: 'COMMON.ALL', value: null },
+            { label: 'FIELD.OPERATIONS.PRIORITY.LOW', value: 'low' },
+            { label: 'FIELD.OPERATIONS.PRIORITY.MEDIUM', value: 'medium' },
+            { label: 'FIELD.OPERATIONS.PRIORITY.HIGH', value: 'high' },
+            { label: 'FIELD.OPERATIONS.PRIORITY.URGENT', value: 'urgent' },
+          ],
+        },
+        {
+          field: 'searchTerm',
+          type: 'text',
+          label: 'COMMON.SEARCH',
+          placeholder: 'FIELD.OPERATIONS.FILTERS.SEARCH_PLACEHOLDER',
+          icon: 'pi pi-search',
+        },
+      ],
+      actions: [
+        {
+          type: 'view',
+          icon: 'pi pi-eye',
+          severity: 'info',
+          tooltip: 'FIELD.OPERATIONS.ACTIONS.VIEW',
+          handler: (row: any) => this.viewOperation(row),
+        },
+        {
+          type: 'edit',
+          icon: 'pi pi-pencil',
+          severity: 'warn',
+          tooltip: 'FIELD.OPERATIONS.ACTIONS.EDIT',
+          handler: (row: any) => this.editOperation(row),
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-play',
+          severity: 'success',
+          tooltip: 'FIELD.OPERATIONS.ACTIONS.START',
+          handler: (row: any) => this.startOperation(row),
+          visible: (row: any) => row.status === 'assigned' || row.status === 'scheduled',
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-check',
+          severity: 'success',
+          tooltip: 'FIELD.OPERATIONS.ACTIONS.COMPLETE',
+          handler: (row: any) => this.completeOperation(row),
+          visible: (row: any) => row.status === 'in_progress',
+        },
+        {
+          type: 'custom',
+          icon: 'pi pi-times',
+          severity: 'danger',
+          tooltip: 'FIELD.OPERATIONS.ACTIONS.CANCEL',
+          handler: (row: any) => this.cancelOperation(row),
+          visible: (row: any) => row.status !== 'completed' && row.status !== 'cancelled',
+        },
+        {
+          type: 'delete',
+          icon: 'pi pi-trash',
+          severity: 'danger',
+          tooltip: 'FIELD.OPERATIONS.ACTIONS.DELETE',
+          handler: (row: any) => this.deleteOperation(row),
+        },
+      ],
+      apiQuery: async (params: any) => {
+        // API returns array, so we need to adapt it
+        const result = await this.trpc.client.field.operations.findAll.query({
+          operationType: params.operationType || undefined,
+          status: params.status || undefined,
+          priority: params.priority || undefined,
+        });
+        
+        // Adapt array response to { items, total } format
+        const items = Array.isArray(result) ? result : [];
+        return {
+          items,
+          total: items.length,
+        };
+      },
+      pagination: {
+        rows: 10,
+        rowsPerPageOptions: [10, 25, 50],
+      },
+      emptyMessage: 'FIELD.OPERATIONS.NO_OPERATIONS',
+      globalFilterFields: ['operationNumber', 'title', 'description'],
+    };
   }
 
   openNew() {
@@ -130,7 +257,9 @@ export class OperationListComponent implements OnInit {
             summary: this.translate.instant('FIELD.OPERATIONS.SUCCESS'),
             detail: this.translate.instant('FIELD.OPERATIONS.DELETE_SUCCESS'),
           });
-          await this.loadOperations();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -150,7 +279,9 @@ export class OperationListComponent implements OnInit {
         summary: this.translate.instant('FIELD.OPERATIONS.SUCCESS'),
         detail: this.translate.instant('FIELD.OPERATIONS.START_SUCCESS'),
       });
-      await this.loadOperations();
+      if (this.baseTable) {
+        this.baseTable.reload();
+      }
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -168,7 +299,9 @@ export class OperationListComponent implements OnInit {
         summary: this.translate.instant('FIELD.OPERATIONS.SUCCESS'),
         detail: this.translate.instant('FIELD.OPERATIONS.COMPLETE_SUCCESS'),
       });
-      await this.loadOperations();
+      if (this.baseTable) {
+        this.baseTable.reload();
+      }
     } catch (error: any) {
       this.messageService.add({
         severity: 'error',
@@ -192,7 +325,9 @@ export class OperationListComponent implements OnInit {
             summary: this.translate.instant('FIELD.OPERATIONS.SUCCESS'),
             detail: this.translate.instant('FIELD.OPERATIONS.CANCEL_SUCCESS'),
           });
-          await this.loadOperations();
+          if (this.baseTable) {
+            this.baseTable.reload();
+          }
         } catch (error: any) {
           this.messageService.add({
             severity: 'error',
@@ -231,45 +366,12 @@ export class OperationListComponent implements OnInit {
 
   onFormSaved() {
     this.formDialogVisible = false;
-    this.loadOperations();
+    if (this.baseTable) {
+      this.baseTable.reload();
+    }
   }
 
   onFormCancelled() {
     this.formDialogVisible = false;
   }
-
-  initOptions() {
-    this.operationTypes = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.INSTALLATION'), value: 'installation' },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.MAINTENANCE'), value: 'maintenance' },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.INSPECTION'), value: 'inspection' },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.DISCONNECTION'), value: 'disconnection' },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.RECONNECTION'), value: 'reconnection' },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.METER_READING'), value: 'meter_reading' },
-      { label: this.translate.instant('FIELD.OPERATIONS.TYPES.COLLECTION'), value: 'collection' },
-    ];
-
-    this.statuses = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.DRAFT'), value: 'draft' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.SCHEDULED'), value: 'scheduled' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.ASSIGNED'), value: 'assigned' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.IN_PROGRESS'), value: 'in_progress' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.WAITING_CUSTOMER_CABLE'), value: 'waiting_customer_cable' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.ON_HOLD'), value: 'on_hold' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.COMPLETED'), value: 'completed' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.CANCELLED'), value: 'cancelled' },
-      { label: this.translate.instant('FIELD.OPERATIONS.STATUS.REJECTED'), value: 'rejected' },
-    ];
-
-    this.priorities = [
-      { label: this.translate.instant('COMMON.ALL'), value: null },
-      { label: this.translate.instant('FIELD.OPERATIONS.PRIORITY.LOW'), value: 'low' },
-      { label: this.translate.instant('FIELD.OPERATIONS.PRIORITY.MEDIUM'), value: 'medium' },
-      { label: this.translate.instant('FIELD.OPERATIONS.PRIORITY.HIGH'), value: 'high' },
-      { label: this.translate.instant('FIELD.OPERATIONS.PRIORITY.URGENT'), value: 'urgent' },
-    ];
-  }
 }
-
