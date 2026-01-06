@@ -1,17 +1,22 @@
 <div class="h-full flex flex-col p-6">
   <div class="mb-6 flex justify-between items-center">
     <div>
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Work Breakdown Structure (WBS)</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Work Breakdown Structure (WBS)</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-gray-500 dark:text-gray-400">Manage project plans, tasks, and resources</p>
     </div>
     <div class="flex gap-3">
       <button class="px-4 py-2 text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 rounded-lg text-sm font-medium transition-colors">
         Export PDF
       </button>
-      <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
-        <i class="pi pi-plus"></i>
-        <span>Add Plan</span>
-      </button>
+      <p-button 
+        [label]="'PROJECTS.WBS.ADD_PLAN' | translate" 
+        icon="pi pi-plus" 
+        (onClick)="openNewPlan()" 
+        styleClass="p-button-primary">
+      </p-button>
     </div>
   </div>
 
@@ -41,7 +46,7 @@
               </div>
             </div>
             <div class="col-span-7 flex justify-end px-2">
-               <button class="opacity-0 group-hover:opacity-100 text-indigo-600 text-xs px-2 py-1 bg-indigo-50 rounded hover:bg-indigo-100 transition-all">
+               <button class="opacity-0 group-hover:opacity-100 text-indigo-600 text-xs px-2 py-1 bg-indigo-50 rounded hover:bg-indigo-100 transition-all" (click)="addTask(plan)">
                  + Add Task
                </button>
             </div>
@@ -80,4 +85,161 @@
       }
     </div>
   </div>
+
+  <!-- Create Plan Dialog -->
+  <p-dialog 
+    [(visible)]="createPlanDialogVisible" 
+    [header]="'PROJECTS.WBS.NEW_PLAN' | translate"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '600px' }">
+    <div class="space-y-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'PROJECTS.WBS.FORM.PLAN_NAME' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          [(ngModel)]="currentPlan.name"
+          [placeholder]="'PROJECTS.WBS.FORM.PLAN_NAME_PLACEHOLDER' | translate"
+          [style]="{ width: '100%' }"
+          [name]="'planName'">
+      </div>
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'PROJECTS.WBS.FORM.BUDGET' | translate }}
+        </label>
+        <p-inputNumber
+          [(ngModel)]="currentPlan.budget"
+          [showButtons]="true"
+          [min]="0"
+          mode="decimal"
+          currency="USD"
+          [style]="{ width: '100%' }"
+          [name]="'budget'">
+        </p-inputNumber>
+      </div>
+    </div>
+    <ng-template pTemplate="footer">
+      <p-button
+        [label]="'COMMON.CANCEL' | translate"
+        icon="pi pi-times"
+        (onClick)="createPlanDialogVisible = false"
+        [text]="true"
+        [disabled]="saving">
+      </p-button>
+      <p-button
+        [label]="'COMMON.SAVE' | translate"
+        icon="pi pi-check"
+        (onClick)="savePlan()"
+        [loading]="saving"
+        styleClass="p-button-primary">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+
+  <!-- Create Task Dialog -->
+  <p-dialog 
+    [(visible)]="createTaskDialogVisible" 
+    [header]="'PROJECTS.WBS.NEW_TASK' | translate"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '700px' }">
+    <div class="space-y-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'PROJECTS.WBS.FORM.TASK_NAME' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          [(ngModel)]="currentTask.name"
+          [placeholder]="'PROJECTS.WBS.FORM.TASK_NAME_PLACEHOLDER' | translate"
+          [style]="{ width: '100%' }"
+          [name]="'taskName'">
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'PROJECTS.WBS.FORM.DURATION' | translate }} (days)
+          </label>
+          <p-inputNumber
+            [(ngModel)]="currentTask.duration"
+            [showButtons]="true"
+            [min]="1"
+            (onInput)="onTaskDurationChange()"
+            [style]="{ width: '100%' }"
+            [name]="'duration'">
+          </p-inputNumber>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'PROJECTS.WBS.FORM.STATUS' | translate }}
+          </label>
+          <p-select
+            [(ngModel)]="currentTask.status"
+            [options]="statuses"
+            optionLabel="label"
+            optionValue="value"
+            [style]="{ width: '100%' }"
+            [name]="'status'">
+          </p-select>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'PROJECTS.WBS.FORM.START_DATE' | translate }}
+          </label>
+          <p-datepicker
+            [(ngModel)]="currentTask.startDate"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            (onSelect)="onTaskStartDateChange()"
+            [style]="{ width: '100%' }"
+            [name]="'startDate'">
+          </p-datepicker>
+        </div>
+        <div class="field">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'PROJECTS.WBS.FORM.END_DATE' | translate }}
+          </label>
+          <p-datepicker
+            [(ngModel)]="currentTask.endDate"
+            [showIcon]="true"
+            dateFormat="yy-mm-dd"
+            [style]="{ width: '100%' }"
+            [name]="'endDate'">
+          </p-datepicker>
+        </div>
+        <div class="field col-span-2">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            {{ 'PROJECTS.WBS.FORM.ASSIGNED_TO' | translate }}
+          </label>
+          <input
+            type="text"
+            pInputText
+            [(ngModel)]="currentTask.assignedTo"
+            [placeholder]="'PROJECTS.WBS.FORM.ASSIGNED_TO_PLACEHOLDER' | translate"
+            [style]="{ width: '100%' }"
+            [name]="'assignedTo'">
+        </div>
+      </div>
+    </div>
+    <ng-template pTemplate="footer">
+      <p-button
+        [label]="'COMMON.CANCEL' | translate"
+        icon="pi pi-times"
+        (onClick)="createTaskDialogVisible = false; selectedPlan = null"
+        [text]="true"
+        [disabled]="saving">
+      </p-button>
+      <p-button
+        [label]="'COMMON.SAVE' | translate"
+        icon="pi pi-check"
+        (onClick)="saveTask()"
+        [loading]="saving"
+        styleClass="p-button-primary">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+
+  <p-toast></p-toast>
 </div>

@@ -1,0 +1,132 @@
+<p-dialog
+  [header]="dialogHeader"
+  [(visible)]="visible"
+  [modal]="true"
+  [style]="{ width: '90vw', maxWidth: '1000px' }"
+  [closable]="true"
+  (onHide)="onClose()"
+>
+  <div *ngIf="loading" class="text-center py-8">
+    <i class="pi pi-spin pi-spinner text-4xl"></i>
+  </div>
+
+  <div *ngIf="!loading && teamDetails" class="space-y-6">
+    <!-- Team Information -->
+    <p-card>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.CODE' | translate }}</label>
+          <p class="text-lg font-semibold">{{ teamDetails.code }}</p>
+        </div>
+        <div>
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.NAME' | translate }}</label>
+          <p class="text-lg font-semibold">{{ teamDetails.name }}</p>
+        </div>
+        <div>
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.SPECIALIZATION' | translate }}</label>
+          <p>{{ teamDetails.specialization || ('COMMON.NOT_SPECIFIED' | translate) }}</p>
+        </div>
+        <div>
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.STATUS' | translate }}</label>
+          <p-tag
+            [value]="getStatusLabel(teamDetails.isActive) | translate"
+            [severity]="getStatusSeverity(teamDetails.isActive)"
+          ></p-tag>
+        </div>
+        <div>
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.LEADER' | translate }}</label>
+          <p>{{ teamDetails.teamLeader?.name || ('COMMON.NOT_ASSIGNED' | translate) }}</p>
+        </div>
+        <div>
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.MAX_CAPACITY' | translate }}</label>
+          <p>{{ teamDetails.maxCapacity || ('COMMON.NOT_SPECIFIED' | translate) }}</p>
+        </div>
+        <div class="col-span-2" *ngIf="teamDetails.description">
+          <label class="text-sm font-medium text-surface-500">{{ 'FIELD.TEAMS.FORM.DESCRIPTION' | translate }}</label>
+          <p>{{ teamDetails.description }}</p>
+        </div>
+      </div>
+    </p-card>
+
+    <!-- Team Members -->
+    <p-card>
+      <h3 class="text-lg font-semibold mb-4">{{ 'FIELD.TEAMS.MEMBERS' | translate }}</h3>
+      <p-table
+        [value]="teamDetails.members || []"
+        [paginator]="true"
+        [rows]="10"
+        styleClass="p-datatable-sm"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th>{{ 'FIELD.WORKERS.CODE' | translate }}</th>
+            <th>{{ 'FIELD.WORKERS.NAME' | translate }}</th>
+            <th>{{ 'FIELD.TEAMS.ROLE' | translate }}</th>
+            <th>{{ 'FIELD.TEAMS.JOINED_AT' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-member>
+          <tr>
+            <td>{{ member.worker?.workerCode }}</td>
+            <td>{{ member.worker?.name }}</td>
+            <td>{{ member.role }}</td>
+            <td>{{ member.joinedAt | date: 'short' }}</td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="4" class="text-center py-4">
+              {{ 'FIELD.TEAMS.NO_MEMBERS' | translate }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+
+    <!-- Assigned Operations -->
+    <p-card>
+      <h3 class="text-lg font-semibold mb-4">{{ 'FIELD.TEAMS.ASSIGNED_OPERATIONS' | translate }}</h3>
+      <p-table
+        [value]="teamDetails.assignedOperations || []"
+        [paginator]="true"
+        [rows]="10"
+        styleClass="p-datatable-sm"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th>{{ 'FIELD.OPERATIONS.OPERATION_NUMBER' | translate }}</th>
+            <th>{{ 'FIELD.OPERATIONS.TITLE' | translate }}</th>
+            <th>{{ 'FIELD.OPERATIONS.STATUS' | translate }}</th>
+            <th>{{ 'FIELD.OPERATIONS.PRIORITY' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-operation>
+          <tr>
+            <td>{{ operation.operationNumber }}</td>
+            <td>{{ operation.title }}</td>
+            <td>{{ operation.status }}</td>
+            <td>{{ operation.priority }}</td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="4" class="text-center py-4">
+              {{ 'FIELD.TEAMS.NO_OPERATIONS' | translate }}
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="flex justify-end">
+      <p-button
+        [label]="'COMMON.BACK' | translate"
+        icon="pi pi-times"
+        (onClick)="onClose()"
+      ></p-button>
+    </div>
+  </ng-template>
+</p-dialog>
+

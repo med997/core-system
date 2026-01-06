@@ -1,0 +1,78 @@
+<div class="material-request-detail-container">
+  <p-toast></p-toast>
+
+  <div class="card" *ngIf="request">
+    <div class="flex justify-content-between align-items-center mb-4">
+      <h2>{{ 'FIELD.MATERIAL_REQUESTS.TITLE' | translate }}: {{ request.requestNumber }}</h2>
+      <p-button
+        [label]="'COMMON.BACK' | translate"
+        icon="pi pi-arrow-left"
+        (onClick)="onBack()"
+        [style]="{ width: 'auto' }"
+      ></p-button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_NUMBER' | translate }}
+        </label>
+        <p>{{ request.requestNumber }}</p>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.TABLE.REQUEST_DATE' | translate }}
+        </label>
+        <p>{{ request.requestDate | date: 'short' }}</p>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.TABLE.STATUS' | translate }}
+        </label>
+        <p-tag
+          [value]="'FIELD.MATERIAL_REQUESTS.STATUS.' + request.status.toUpperCase() | translate"
+          [severity]="getStatusSeverity(request.status)"
+        ></p-tag>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.TABLE.REQUESTED_BY' | translate }}
+        </label>
+        <p>{{ request.requester?.name || '-' }}</p>
+      </div>
+
+      <div class="field col-span-2" *ngIf="request.operation">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.TABLE.OPERATION' | translate }}
+        </label>
+        <p>{{ request.operation.operationNumber }} - {{ request.operation.title }}</p>
+      </div>
+
+      <div class="field col-span-2" *ngIf="request.items && request.items.length > 0">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.MATERIAL_REQUESTS.FORM.ITEMS' | translate }}
+        </label>
+        <p-table [value]="request.items" [style]="{ width: '100%' }">
+          <ng-template pTemplate="header">
+            <tr>
+              <th>{{ 'FIELD.MATERIAL_REQUESTS.FORM.ITEM' | translate }}</th>
+              <th>{{ 'FIELD.MATERIAL_REQUESTS.FORM.QUANTITY' | translate }}</th>
+              <th>{{ 'FIELD.MATERIAL_REQUESTS.FORM.UNIT' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-item>
+            <tr>
+              <td>{{ item.itemId }}</td>
+              <td>{{ item.requestedQuantity }}</td>
+              <td>{{ item.unitId || '-' }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </div>
+  </div>
+</div>
+

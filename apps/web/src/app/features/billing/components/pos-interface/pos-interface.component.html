@@ -1,0 +1,157 @@
+<div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
+  <p-toast></p-toast>
+
+  <div class="flex justify-between items-center mb-4">
+    <div class="flex items-center gap-2">
+      <h2 class="text-xl font-bold">{{ 'BILLING.POS.TITLE' | translate }}</h2>
+      <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left Column: Customer Search & Info -->
+    <div class="lg:col-span-2 space-y-4">
+      <!-- Customer Search -->
+      <div class="bg-surface-50 p-4 rounded-lg">
+        <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.POS.SEARCH_CUSTOMER' | translate }}</h3>
+        <div class="flex gap-2">
+          <input
+            pInputText
+            [(ngModel)]="searchQuery"
+            [placeholder]="'BILLING.POS.SEARCH_PLACEHOLDER' | translate"
+            class="flex-1"
+            (keyup.enter)="searchCustomer()">
+          <p-button
+            [label]="'COMMON.SEARCH' | translate"
+            icon="pi pi-search"
+            (click)="searchCustomer()"
+            [loading]="loading">
+          </p-button>
+          <p-button
+            *ngIf="selectedCustomer"
+            [label]="'COMMON.CLEAR' | translate"
+            icon="pi pi-times"
+            styleClass="p-button-outlined"
+            (click)="clearSelection()">
+          </p-button>
+        </div>
+      </div>
+
+      <!-- Customer Summary -->
+      <div *ngIf="selectedCustomer" class="bg-surface-50 p-4 rounded-lg">
+        <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.POS.CUSTOMER_SUMMARY' | translate }}</h3>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.CUSTOMER' | translate }}</div>
+            <div class="font-semibold">{{ selectedCustomer.name }}</div>
+            <div class="text-sm text-surface-500">{{ selectedCustomer.customerNumber }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.BALANCE' | translate }}</div>
+            <div class="text-2xl font-bold" [class]="customerBalance >= 0 ? 'text-green-600' : 'text-red-600'">
+              {{ customerBalance | number: '1.2-2' }} YER
+            </div>
+          </div>
+          <div>
+            <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.MOBILE' | translate }}</div>
+            <div>{{ selectedCustomer.mobile || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.METER_SERIAL' | translate }}</div>
+            <div>{{ selectedCustomer.meter?.serialNumber || '-' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pending Invoices -->
+      <div *ngIf="selectedCustomer && pendingInvoices.length > 0" class="bg-surface-50 p-4 rounded-lg">
+        <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.POS.PENDING_INVOICES' | translate }}</h3>
+        <p-table [value]="pendingInvoices" styleClass="p-datatable-sm">
+          <ng-template pTemplate="header">
+            <tr class="bg-surface-100">
+              <th>{{ 'BILLING.INVOICE_NUMBER' | translate }}</th>
+              <th>{{ 'BILLING.DUE_DATE' | translate }}</th>
+              <th class="text-right">{{ 'BILLING.AMOUNT' | translate }}</th>
+              <th class="text-right">{{ 'BILLING.REMAINING' | translate }}</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-invoice>
+            <tr>
+              <td>{{ invoice.invoiceNumber }}</td>
+              <td>{{ invoice.dueDate | date: 'shortDate' }}</td>
+              <td class="text-right">{{ invoice.totalAmount | number: '1.2-2' }} YER</td>
+              <td class="text-right font-semibold">{{ invoice.remainingAmount | number: '1.2-2' }} YER</td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="footer">
+            <tr>
+              <td colspan="3" class="text-right font-semibold">{{ 'BILLING.POS.TOTAL_PENDING' | translate }}:</td>
+              <td class="text-right font-bold text-lg">{{ getTotalPending() | number: '1.2-2' }} YER</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </div>
+
+    <!-- Right Column: Payment Form -->
+    <div class="lg:col-span-1">
+      <div class="bg-surface-50 p-4 rounded-lg sticky top-4">
+        <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.POS.PAYMENT' | translate }}</h3>
+        <form class="space-y-4" (ngSubmit)="processPayment()">
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.AMOUNT' | translate }} *
+            </label>
+            <p-inputNumber
+              [(ngModel)]="paymentAmount"
+              [name]="'paymentAmount'"
+              [min]="0"
+              [maxFractionDigits]="2"
+              [currency]="'YER'"
+              [locale]="'en-US'"
+              class="w-full"
+              required>
+            </p-inputNumber>
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.PAYMENT_METHOD' | translate }}
+            </label>
+            <p-select
+              [(ngModel)]="paymentMethod"
+              [name]="'paymentMethod'"
+              [options]="paymentMethods"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full">
+            </p-select>
+          </div>
+
+          <div class="field">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'BILLING.REFERENCE_NUMBER' | translate }}
+            </label>
+            <input
+              pInputText
+              [(ngModel)]="referenceNumber"
+              [name]="'referenceNumber'"
+              class="w-full"
+              [placeholder]="'BILLING.REFERENCE_NUMBER_PLACEHOLDER' | translate">
+          </div>
+
+          <div class="pt-4 border-t border-surface-200">
+            <p-button
+              type="submit"
+              [label]="'BILLING.POS.PROCESS_PAYMENT' | translate"
+              icon="pi pi-check"
+              class="w-full"
+              [disabled]="!selectedCustomer || !paymentAmount || paymentAmount <= 0"
+              [loading]="loading">
+            </p-button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

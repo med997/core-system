@@ -5,17 +5,15 @@ import { TranslateModule } from '@ngx-translate/core';
 import { GoogleMapsModule } from '@angular/google-maps';
 import { HttpClientModule, HttpClientJsonpModule } from '@angular/common/http';
 import { BillingRoutingModule } from './billing-routing-module';
-import { CustomerListComponent } from './components/customer-list/customer-list.component';
+// Note: All components are now standalone, removed from declarations
 import { SubscriptionWizardComponent } from './components/subscription-wizard/subscription-wizard.component';
 import { SubsidyDashboardComponent } from './components/subsidy-dashboard/subsidy-dashboard.component';
-import { InvoicesComponent } from './components/invoices/invoices.component';
 
 @NgModule({
   declarations: [
-    CustomerListComponent,
+    // All components are standalone - imported in routing module
     SubscriptionWizardComponent,
-    SubsidyDashboardComponent,
-    InvoicesComponent
+    SubsidyDashboardComponent
   ],
   imports: [
     CommonModule,

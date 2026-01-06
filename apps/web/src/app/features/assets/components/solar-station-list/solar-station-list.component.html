@@ -1,17 +1,4 @@
-<div class="p-6 bg-surface-50 min-h-screen">
-  <!-- Header -->
-  <div class="flex justify-between items-center mb-6">
-    <div>
-      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.SOLAR.TITLE' | translate }}</h1>
-      <p class="text-sm text-surface-500">{{ 'ASSETS.SOLAR.SUBTITLE' | translate }}</p>
-    </div>
-    <div class="flex gap-2">
-      <button class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded shadow flex items-center gap-2">
-        <span>+ {{ 'ASSETS.SOLAR.ADD_BUTTON' | translate }}</span>
-      </button>
-    </div>
-  </div>
-
+<div class="p-6 bg-surface-50 min-h-screen space-y-6">
   <!-- Dashboard Widgets -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
     <div class="bg-surface-0 p-6 rounded-lg shadow-sm border-l-4 border-yellow-500">
@@ -29,39 +16,7 @@
   </div>
 
   <!-- Data Table -->
-  <div class="bg-surface-0 rounded-lg shadow overflow-hidden">
-    <table class="min-w-full divide-y divide-surface-200">
-      <thead class="bg-surface-50">
-        <tr>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.NAME' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.SOLAR.TOTAL_CAPACITY' | translate }} (kW)</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'ASSETS.SOLAR.PANELS' | translate }}</th>
-          <th class="px-6 py-3 text-start text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.STATUS' | translate }}</th>
-          <th class="px-6 py-3 text-end text-xs font-medium text-surface-500 uppercase tracking-wider">{{ 'BILLING.ACTIONS' | translate }}</th>
-        </tr>
-      </thead>
-      <tbody class="bg-surface-0 divide-y divide-surface-200">
-        <tr *ngFor="let station of solarStations">
-          <td class="px-6 py-4 whitespace-nowrap">
-            <div class="text-sm font-medium text-surface-900">{{ station.name }}</div>
-            <div class="text-xs text-surface-500">{{ station.id }}</div>
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-900">
-            {{ station.capacity }}
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-sm text-surface-500">
-            {{ station.panels }}
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap">
-            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-              {{ station.status }}
-            </span>
-          </td>
-          <td class="px-6 py-4 whitespace-nowrap text-end text-sm font-medium">
-            <button class="text-indigo-600 hover:text-indigo-900">View</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <p-toast></p-toast>
 </div>

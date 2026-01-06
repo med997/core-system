@@ -1,0 +1,15 @@
+<div class="material-request-list-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Base Table Component -->
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Material Request Form Dialog -->
+  <app-material-request-form
+    *ngIf="formDialogVisible"
+    [request]="currentRequest"
+    (saved)="onFormSaved()"
+    (cancelled)="onFormCancelled()"
+  ></app-material-request-form>
+</div>

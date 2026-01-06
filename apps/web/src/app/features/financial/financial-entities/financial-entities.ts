@@ -54,7 +54,9 @@ export class FinancialEntitiesComponent implements OnInit {
 
   loadEntities() {
     this.loading = true;
-    this.financialService.getEntities().subscribe({
+    // TODO: Get businessId from organization service or user context
+    const businessId = '00000000-0000-0000-0000-000000000000'; // Replace with actual businessId
+    this.financialService.getEntities(businessId).subscribe({
       next: (data) => {
         this.entities = data;
         this.loading = false;
@@ -110,7 +112,9 @@ export class FinancialEntitiesComponent implements OnInit {
         } else {
             // Need businessId - typically handled by backend from User context or passed explicitly
             // For now, assuming backend infers it or we pass a dummy if missing from form
-            this.entity.businessId = '00000000-0000-0000-0000-000000000000'; // Replace with actual logic if needed
+            if (!this.entity.businessId) {
+              this.entity.businessId = '00000000-0000-0000-0000-000000000000'; // Replace with actual logic if needed
+            }
 
             this.financialService.createEntity(this.entity).subscribe({
                 next: () => {

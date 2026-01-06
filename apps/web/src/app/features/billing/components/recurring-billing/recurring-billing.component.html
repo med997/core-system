@@ -1,0 +1,69 @@
+<div class="p-6 bg-gray-50 min-h-screen">
+  <p-toast></p-toast>
+
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900">
+        {{ 'BILLING.RECURRING_BILLING.TITLE' | translate }}
+      </h1>
+      <p class="text-gray-600 mt-1">{{ 'BILLING.RECURRING_BILLING.DESCRIPTION' | translate }}</p>
+    </div>
+    <p-button
+      [label]="'BILLING.RECURRING_BILLING.NEW' | translate"
+      icon="pi pi-plus"
+      (click)="onCreateRecurringInvoice()">
+    </p-button>
+  </div>
+
+  <!-- Table -->
+  <div class="bg-white rounded-lg shadow">
+    <p-table [value]="recurringInvoices" [loading]="loading" [paginator]="true" [rows]="20">
+      <ng-template pTemplate="header">
+        <tr>
+          <th>{{ 'BILLING.CUSTOMER' | translate }}</th>
+          <th>{{ 'BILLING.FREQUENCY' | translate }}</th>
+          <th>{{ 'BILLING.AMOUNT' | translate }}</th>
+          <th>{{ 'BILLING.START_DATE' | translate }}</th>
+          <th>{{ 'BILLING.END_DATE' | translate }}</th>
+          <th>{{ 'BILLING.STATUS' | translate }}</th>
+          <th>{{ 'BILLING.ACTIONS' | translate }}</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-recurringInvoice>
+        <tr>
+          <td>{{ recurringInvoice.customer?.name }}</td>
+          <td>{{ recurringInvoice.frequency }}</td>
+          <td>{{ recurringInvoice.amount | number:'1.2-2' }} YER</td>
+          <td>{{ recurringInvoice.startDate | date:'short' }}</td>
+          <td>{{ recurringInvoice.endDate | date:'short' }}</td>
+          <td>
+            <span class="px-2 py-1 rounded text-xs font-semibold"
+              [ngClass]="recurringInvoice.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'">
+              {{ recurringInvoice.isActive ? ('COMMON.ACTIVE' | translate) : ('COMMON.INACTIVE' | translate) }}
+            </span>
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <p-button
+                icon="pi pi-pencil"
+                [text]="true"
+                [rounded]="true"
+                (onClick)="onEditRecurringInvoice(recurringInvoice)"
+                [pTooltip]="'COMMON.EDIT' | translate">
+              </p-button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="7" class="text-center py-8 text-gray-500">
+            {{ 'BILLING.RECURRING_BILLING.NO_RECURRING_INVOICES' | translate }}
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>
+

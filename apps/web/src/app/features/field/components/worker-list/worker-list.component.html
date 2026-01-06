@@ -1,0 +1,24 @@
+<div class="worker-list-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Base Table Component -->
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Add/Edit Dialog -->
+  <app-worker-form
+    *ngIf="showAddDialog || showEditDialog"
+    [worker]="selectedWorker"
+    [visible]="showAddDialog || showEditDialog"
+    (saved)="onFormSaved()"
+    (canceled)="onFormCanceled()"
+  ></app-worker-form>
+
+  <!-- Detail Dialog -->
+  <app-worker-detail
+    *ngIf="showDetailDialog"
+    [worker]="selectedWorker"
+    [visible]="showDetailDialog"
+    (closed)="showDetailDialog = false"
+  ></app-worker-detail>
+</div>

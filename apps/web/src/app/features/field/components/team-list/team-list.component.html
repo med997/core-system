@@ -1,0 +1,24 @@
+<div class="team-list-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Base Table Component -->
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Add/Edit Dialog -->
+  <app-team-form
+    *ngIf="showAddDialog || showEditDialog"
+    [team]="selectedTeam"
+    [visible]="showAddDialog || showEditDialog"
+    (saved)="onFormSaved()"
+    (canceled)="onFormCanceled()"
+  ></app-team-form>
+
+  <!-- Detail Dialog -->
+  <app-team-detail
+    *ngIf="showDetailDialog"
+    [team]="selectedTeam"
+    [visible]="showDetailDialog"
+    (closed)="showDetailDialog = false"
+  ></app-team-detail>
+</div>

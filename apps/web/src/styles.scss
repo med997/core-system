@@ -95,7 +95,11 @@
   --font-sans: 'Cairo', system-ui, sans-serif;
   --font-display: 'Cairo', system-ui, sans-serif;
 }
-
+@layer primeui {
+  .p-select-label {
+    padding-block: 0.65rem !important;
+  }
+}
 @layer utilities {
   .glass-panel {
     background: var(--surface-0);

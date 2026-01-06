@@ -1,0 +1,15 @@
+<div class="equipment-list-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Base Table Component -->
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Equipment Form Dialog -->
+  <app-equipment-form
+    *ngIf="formDialogVisible"
+    [equipment]="currentEquipment"
+    (saved)="onFormSaved()"
+    (cancelled)="onFormCancelled()"
+  ></app-equipment-form>
+</div>

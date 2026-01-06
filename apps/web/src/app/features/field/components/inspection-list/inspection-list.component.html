@@ -1,0 +1,15 @@
+<div class="inspection-list-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Base Table Component -->
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Inspection Form Dialog -->
+  <app-inspection-form
+    *ngIf="formDialogVisible"
+    [inspection]="currentInspection"
+    (saved)="onFormSaved()"
+    (cancelled)="onFormCancelled()"
+  ></app-inspection-form>
+</div>

@@ -1,0 +1,149 @@
+<p-dialog
+  [header]="dialogHeader"
+  [(visible)]="visible"
+  [style]="{ width: '90vw', maxWidth: '800px' }"
+  [modal]="true"
+  [closable]="true"
+  (onHide)="onCancel()"
+>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+      {{ 'FIELD.EQUIPMENT.FORM.BASIC_INFO' | translate }}
+    </h3>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.EQUIPMENT_CODE' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="equipmentCode"
+          [style]="{ width: '100%' }"
+          [name]="'equipmentCode'"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.NAME' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="name"
+          [style]="{ width: '100%' }"
+          [name]="'name'"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.TYPE' | translate }} *
+        </label>
+        <p-select
+          formControlName="equipmentType"
+          [options]="types"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.EQUIPMENT.FORM.SELECT_TYPE' | translate"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.STATUS' | translate }} *
+        </label>
+        <p-select
+          formControlName="status"
+          [options]="statuses"
+          optionLabel="label"
+          optionValue="value"
+          [placeholder]="'FIELD.EQUIPMENT.FORM.SELECT_STATUS' | translate"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.BRAND' | translate }}
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="brand"
+          [style]="{ width: '100%' }"
+          [name]="'brand'"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.MODEL' | translate }}
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="model"
+          [style]="{ width: '100%' }"
+          [name]="'model'"
+        />
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.SERIAL_NUMBER' | translate }}
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="serialNumber"
+          [style]="{ width: '100%' }"
+          [name]="'serialNumber'"
+        />
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.DESCRIPTION' | translate }}
+        </label>
+        <textarea
+          pInputTextarea
+          formControlName="description"
+          rows="3"
+          [style]="{ width: '100%' }"
+        ></textarea>
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.EQUIPMENT.FORM.NOTES' | translate }}
+        </label>
+        <textarea
+          pInputTextarea
+          formControlName="notes"
+          rows="3"
+          [style]="{ width: '100%' }"
+        ></textarea>
+      </div>
+    </div>
+
+    <div class="flex justify-content-end gap-2 pt-4 border-t border-surface-200">
+      <p-button
+        [label]="'COMMON.CANCEL' | translate"
+        icon="pi pi-times"
+        (onClick)="onCancel()"
+        [text]="true"
+      ></p-button>
+      <p-button
+        [label]="'COMMON.SAVE' | translate"
+        icon="pi pi-check"
+        type="submit"
+        [loading]="loading"
+      ></p-button>
+    </div>
+  </form>
+</p-dialog>
+

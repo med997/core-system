@@ -2,10 +2,10 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TransactionListComponent } from '../../components/transaction-list/transaction-list.component';
 import { ReconciliationBasketComponent } from '../../components/reconciliation-basket/reconciliation-basket.component';
-import { HttpClient } from '@angular/common/http';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TrpcService } from '../../../../core/trpc/trpc.service';
 
 export interface Transaction {
   id: string;
@@ -72,7 +72,7 @@ export interface BasketStats {
   `
 })
 export class ReconciliationCenterComponent implements OnInit {
-  private http = inject(HttpClient);
+  private trpc = inject(TrpcService);
   private messageService = inject(MessageService);
   private translate = inject(TranslateService);
 
@@ -82,72 +82,130 @@ export class ReconciliationCenterComponent implements OnInit {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   basketItems: any[] = [];
   basketStats: BasketStats = { totalDebit: 0, totalCredit: 0, difference: 0 };
+  
+  // Temporary userId - in production, get from auth service
+  private userId = 'current-user-id'; // TODO: Get from auth service
 
   ngOnInit() {
     this.loadTransactions();
     this.loadBasket();
   }
 
-  loadTransactions() {
-      // Mock loading logic or real API
-      this.http.get<Transaction[]>('/api/reconciliation/transactions/pending').subscribe({
-          next: (data) => {
-             this.debitTransactions = data.filter(t => Number(t.amount) > 0);
-             this.creditTransactions = data.filter(t => Number(t.amount) < 0);
-          },
-          error: () => {
-             this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to load transactions' });
-          }
-      });
-  }
-
-  loadBasket() {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      this.http.get<any>('/api/reconciliation/basket').subscribe(data => {
-          this.basketItems = data.items;
-          this.basketStats = {
-              totalDebit: data.totalDebit,
-              totalCredit: data.totalCredit,
-              difference: data.difference
-          };
-      });
-  }
-
-  addToBasket(transaction: Transaction, side: 'debit' | 'credit') {
-      this.http.post('/api/reconciliation/basket', { transactionId: transaction.id, side }).subscribe(() => {
-          this.loadBasket();
-          this.messageService.add({ severity: 'success', summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.ADDED_TITLE'), detail: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.ADDED_MSG') });
-      });
-  }
-
-  addMultipleToBasket(transactions: Transaction[], side: 'debit' | 'credit') {
-      // API should support bulk or we loop
-      transactions.forEach(t => this.addToBasket(t, side));
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
-  removeItem(_item: any) { // item might be different structure in basket
-      this.http.delete('/api/reconciliation/basket').subscribe(() => this.loadBasket());
-  }
-
-  clearBasket() {
-      this.http.delete('/api/reconciliation/basket').subscribe(() => {
-          this.loadBasket();
-          this.messageService.add({ severity: 'info', summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.CLEARED_TITLE'), detail: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.CLEARED_MSG') });
-      });
-  }
-
-  executeReconciliation() {
-      this.http.post('/api/reconciliation/execute', {}).subscribe({
-          next: () => {
-              this.messageService.add({ severity: 'success', summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.SUCCESS_TITLE'), detail: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.MATCHED_MSG') });
-              this.loadBasket();
-              this.loadTransactions();
-          },
+  async loadTransactions() {
+      try {
+          const data = await this.trpc.client.reconciliation.getPendingTransactions.query();
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          error: (err: any) => {
-              this.messageService.add({ severity: 'error', summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.ERROR'), detail: err.error?.message || 'Error occurred' });
-          }
-      });
+          const transactions = data as any[];
+          this.debitTransactions = transactions.filter(t => Number(t.amount) > 0);
+          this.creditTransactions = transactions.filter(t => Number(t.amount) < 0);
+      } catch (error: any) {
+          this.messageService.add({ 
+              severity: 'error', 
+              summary: this.translate.instant('ERROR'), 
+              detail: error.message || 'Failed to load transactions' 
+          });
+      }
+  }
+
+  async loadBasket() {
+      try {
+          const data = await this.trpc.client.reconciliation.getBasket.query({ userId: this.userId });
+          this.basketItems = data.items || [];
+          this.basketStats = {
+              totalDebit: data.totalDebit || 0,
+              totalCredit: data.totalCredit || 0,
+              difference: data.difference || 0
+          };
+      } catch (error: any) {
+          // If basket is empty or doesn't exist, initialize empty
+          this.basketItems = [];
+          this.basketStats = { totalDebit: 0, totalCredit: 0, difference: 0 };
+      }
+  }
+
+  async addToBasket(transaction: Transaction, side: 'debit' | 'credit') {
+      try {
+          await this.trpc.client.reconciliation.addToBasket.mutate({
+              userId: this.userId,
+              transactionId: transaction.id,
+              side
+          });
+          await this.loadBasket();
+          this.messageService.add({ 
+              severity: 'success', 
+              summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.ADDED_TITLE'), 
+              detail: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.ADDED_MSG') 
+          });
+      } catch (error: any) {
+          this.messageService.add({ 
+              severity: 'error', 
+              summary: this.translate.instant('ERROR'), 
+              detail: error.message || 'Failed to add to basket' 
+          });
+      }
+  }
+
+  async addMultipleToBasket(transactions: Transaction[], side: 'debit' | 'credit') {
+      // Add transactions sequentially
+      for (const t of transactions) {
+          await this.addToBasket(t, side);
+      }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async removeItem(item: any) {
+      try {
+          await this.trpc.client.reconciliation.removeFromBasket.mutate({
+              userId: this.userId,
+              transactionId: item.transaction?.id || item.transactionId
+          });
+          await this.loadBasket();
+      } catch (error: any) {
+          this.messageService.add({ 
+              severity: 'error', 
+              summary: this.translate.instant('ERROR'), 
+              detail: error.message || 'Failed to remove item' 
+          });
+      }
+  }
+
+  async clearBasket() {
+      try {
+          await this.trpc.client.reconciliation.clearBasket.mutate({ userId: this.userId });
+          await this.loadBasket();
+          this.messageService.add({ 
+              severity: 'info', 
+              summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.CLEARED_TITLE'), 
+              detail: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.CLEARED_MSG') 
+          });
+      } catch (error: any) {
+          this.messageService.add({ 
+              severity: 'error', 
+              summary: this.translate.instant('ERROR'), 
+              detail: error.message || 'Failed to clear basket' 
+          });
+      }
+  }
+
+  async executeReconciliation() {
+      try {
+          await this.trpc.client.reconciliation.executeMatch.mutate({
+              userId: this.userId,
+              notes: 'Reconciled from center'
+          });
+          this.messageService.add({ 
+              severity: 'success', 
+              summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.SUCCESS_TITLE'), 
+              detail: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.MATCHED_MSG') 
+          });
+          await this.loadBasket();
+          await this.loadTransactions();
+      } catch (error: any) {
+          this.messageService.add({ 
+              severity: 'error', 
+              summary: this.translate.instant('RECONCILIATION.CENTER.MESSAGES.ERROR'), 
+              detail: error.message || 'Error occurred' 
+          });
+      }
   }
 }

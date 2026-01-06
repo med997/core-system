@@ -1,0 +1,53 @@
+<div class="p-6 bg-gray-50 min-h-screen">
+  <p-toast></p-toast>
+
+  <!-- Header -->
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">
+      {{ 'BILLING.REPORTS.TITLE' | translate }}
+    </h1>
+    <p class="text-gray-600 mt-1">{{ 'BILLING.REPORTS.DESCRIPTION' | translate }}</p>
+  </div>
+
+  <!-- Date Range -->
+  <div class="bg-white p-4 rounded-lg shadow mb-6">
+    <div class="grid grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+          {{ 'BILLING.FROM_DATE' | translate }}
+        </label>
+        <input
+          type="date"
+          [(ngModel)]="fromDate"
+          [style]="{ width: '100%' }"
+          class="w-full p-2 border rounded">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-2">
+          {{ 'BILLING.TO_DATE' | translate }}
+        </label>
+        <input
+          type="date"
+          [(ngModel)]="toDate"
+          [style]="{ width: '100%' }"
+          class="w-full p-2 border rounded">
+      </div>
+    </div>
+  </div>
+
+  <!-- Reports Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <p-card *ngFor="let report of reports" [style]="{ cursor: 'pointer' }" (click)="onGenerateReport(report)">
+      <div class="text-center">
+        <i [class]="'pi ' + report.icon + ' text-4xl text-primary-600 mb-4'"></i>
+        <h3 class="text-lg font-semibold mb-2">{{ report.name }}</h3>
+        <p-button
+          [label]="'BILLING.REPORTS.GENERATE' | translate"
+          icon="pi pi-file"
+          [style]="{ width: '100%' }">
+        </p-button>
+      </div>
+    </p-card>
+  </div>
+</div>
+

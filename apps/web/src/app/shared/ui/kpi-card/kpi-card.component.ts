@@ -15,12 +15,12 @@ import { CommonModule } from '@angular/common';
             </span>
             <span class="text-surface-500 font-medium text-sm tracking-wide uppercase">{{ title }}</span>
           </div>
-          
+
           <div class="flex items-baseline space-x-2">
              <h3 class="text-3xl font-bold text-surface-900 group-hover:text-primary-700 transition-colors">
                {{ isLoading ? '-' : value }}
              </h3>
-             <span *ngIf="!isLoading && trend" 
+             <span *ngIf="!isLoading && trend"
                class="text-xs font-semibold px-2 py-0.5 rounded-full"
                [ngClass]="{
                  'bg-success/10 text-success': trend > 0,
@@ -37,7 +37,7 @@ import { CommonModule } from '@angular/common';
            <i [class]="icon" class="text-6xl text-primary-900"></i>
         </div>
       </div>
-      
+
       <div *ngIf="isLoading" class="animate-pulse mt-4 space-y-2">
         <div class="h-2 bg-surface-200 rounded w-3/4"></div>
       </div>
@@ -48,10 +48,10 @@ import { CommonModule } from '@angular/common';
   `
 })
 export class KpiCardComponent {
-  @Input() title: string = '';
+  @Input() title = '';
   @Input() value: string | number = 0;
-  @Input() icon: string = 'pi pi-chart-bar'; // Default PrimeIcons
+  @Input() icon = 'pi pi-chart-bar'; // Default PrimeIcons
   @Input() trend: number | null = null;
-  @Input() description: string = '';
-  @Input() isLoading: boolean = false;
+  @Input() description = '';
+  @Input() isLoading = false;
 }

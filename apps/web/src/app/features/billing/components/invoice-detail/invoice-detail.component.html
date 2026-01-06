@@ -1,0 +1,181 @@
+<div class="bg-surface-0 border border-surface-200 rounded-xl shadow-sm p-4">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <div class="flex justify-between items-center mb-4">
+    <div class="flex items-center gap-2">
+      <p-button
+        icon="pi pi-arrow-left"
+        styleClass="p-button-text"
+        [pTooltip]="'COMMON.BACK' | translate"
+        (click)="router.navigate(['/billing/invoices'])">
+      </p-button>
+      <h2 class="text-xl font-bold">{{ 'BILLING.INVOICES.TITLE' | translate }}</h2>
+      <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+    </div>
+    <div class="flex gap-2" *ngIf="invoice">
+      <p-button
+        *ngIf="canApprove()"
+        [label]="'BILLING.INVOICES.APPROVE' | translate"
+        icon="pi pi-check"
+        styleClass="p-button-success"
+        (click)="approveInvoice()">
+      </p-button>
+      <p-button
+        *ngIf="canIssue()"
+        [label]="'BILLING.INVOICES.ISSUE' | translate"
+        icon="pi pi-send"
+        (click)="issueInvoice()">
+      </p-button>
+      <p-button
+        [label]="'BILLING.PRINT' | translate"
+        icon="pi pi-print"
+        styleClass="p-button-outlined"
+        (click)="onPrint()">
+      </p-button>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="text-center py-8">
+    <i class="pi pi-spin pi-spinner text-4xl text-primary-600"></i>
+  </div>
+
+  <div *ngIf="!loading && invoice" class="space-y-6">
+    <!-- Invoice Header -->
+    <div class="grid grid-cols-2 gap-6 p-6 bg-surface-50 rounded-lg">
+      <div>
+        <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.INVOICE_INFO' | translate }}</h3>
+        <div class="space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.INVOICE_NUMBER' | translate }}:</span>
+            <span class="font-semibold">{{ invoice.invoiceNumber }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.INVOICE_DATE' | translate }}:</span>
+            <span>{{ invoice.invoiceDate | date: 'shortDate' }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.DUE_DATE' | translate }}:</span>
+            <span>{{ invoice.dueDate | date: 'shortDate' }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'COMMON.STATUS' | translate }}:</span>
+            <span [class]="'px-2 py-1 rounded text-xs font-semibold ' + getStatusClass(invoice.status)">
+              {{ invoice.status }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.CUSTOMER_INFO' | translate }}</h3>
+        <div class="space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.CUSTOMER' | translate }}:</span>
+            <span class="font-semibold">{{ invoice.customer?.name || '-' }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.CUSTOMER_NUMBER' | translate }}:</span>
+            <span>{{ invoice.customer?.customerNumber || '-' }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.MOBILE' | translate }}:</span>
+            <span>{{ invoice.customer?.mobile || '-' }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.ADDRESS' | translate }}:</span>
+            <span>{{ invoice.customer?.address || '-' }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Consumption Info -->
+    <div *ngIf="invoice.consumption" class="grid grid-cols-3 gap-4 p-6 bg-surface-50 rounded-lg">
+      <div>
+        <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.PREVIOUS_READING' | translate }}</div>
+        <div class="text-lg font-semibold">{{ invoice.previousReading | number: '1.3-3' }}</div>
+      </div>
+      <div>
+        <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.CURRENT_READING' | translate }}</div>
+        <div class="text-lg font-semibold">{{ invoice.currentReading | number: '1.3-3' }}</div>
+      </div>
+      <div>
+        <div class="text-sm text-surface-600 mb-1">{{ 'BILLING.CONSUMPTION' | translate }}</div>
+        <div class="text-lg font-semibold text-primary-600">{{ invoice.consumption | number: '1.3-3' }}</div>
+      </div>
+    </div>
+
+    <!-- Invoice Items -->
+    <div>
+      <h3 class="text-lg font-semibold mb-4">{{ 'BILLING.INVOICE_ITEMS' | translate }}</h3>
+      <p-table [value]="invoice.items || []" styleClass="p-datatable-sm">
+        <ng-template pTemplate="header">
+          <tr class="bg-surface-50 dark:bg-surface-900/20 text-surface-900">
+            <th>{{ 'BILLING.DESCRIPTION' | translate }}</th>
+            <th class="text-right">{{ 'BILLING.QUANTITY' | translate }}</th>
+            <th class="text-right">{{ 'BILLING.UNIT_PRICE' | translate }}</th>
+            <th class="text-right">{{ 'BILLING.AMOUNT' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-item>
+          <tr class="hover:bg-surface-50 dark:hover:bg-surface-900/10 text-surface-900">
+            <td>{{ item.description || '-' }}</td>
+            <td class="text-right">{{ item.quantity | number: '1.3-3' }}</td>
+            <td class="text-right">{{ item.unitPrice | number: '1.2-2' }} YER</td>
+            <td class="text-right font-semibold">{{ item.amount | number: '1.2-2' }} YER</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    <!-- Invoice Summary -->
+    <div class="grid grid-cols-2 gap-6">
+      <div></div>
+      <div class="p-6 bg-surface-50 rounded-lg">
+        <div class="space-y-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.ENERGY_CHARGES' | translate }}:</span>
+            <span>{{ invoice.energyCharges | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.FIXED_CHARGES' | translate }}:</span>
+            <span>{{ invoice.fixedCharges | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.METER_RENT' | translate }}:</span>
+            <span>{{ invoice.meterRent | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.SUBTOTAL' | translate }}:</span>
+            <span class="font-semibold">{{ invoice.subtotal | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.TAX' | translate }}:</span>
+            <span>{{ invoice.taxAmount | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.PREVIOUS_BALANCE' | translate }}:</span>
+            <span>{{ invoice.previousBalance | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-surface-200">
+            <span class="text-lg font-bold">{{ 'BILLING.TOTAL_AMOUNT' | translate }}:</span>
+            <span class="text-lg font-bold text-primary-600">{{ invoice.totalAmount | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.PAID_AMOUNT' | translate }}:</span>
+            <span class="text-green-600">{{ invoice.paidAmount | number: '1.2-2' }} YER</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-surface-600">{{ 'BILLING.REMAINING_AMOUNT' | translate }}:</span>
+            <span class="text-red-600 font-semibold">{{ invoice.remainingAmount | number: '1.2-2' }} YER</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="!loading && !invoice" class="text-center py-8 text-surface-500">
+    {{ 'BILLING.INVOICES.NO_INVOICES' | translate }}
+  </div>
+</div>
+

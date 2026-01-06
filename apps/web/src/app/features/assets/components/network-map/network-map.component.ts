@@ -4,16 +4,22 @@ import { GoogleMapsModule } from '@angular/google-maps';
 import { HttpClient, HttpClientJsonpModule, HttpClientModule } from '@angular/common/http';
 import { TranslateModule } from '@ngx-translate/core';
 import { catchError, map, of, Observable } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
+import { TrpcService } from '../../../../core/trpc/trpc.service';
+import { ScreenInfoDialogComponent } from '../../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { SCREEN_INFO_DATA } from '../../../../shared/data/screen-info.data';
 
 @Component({
   selector: 'app-network-map',
   standalone: true,
-  imports: [CommonModule, GoogleMapsModule, TranslateModule, HttpClientModule, HttpClientJsonpModule],
+  imports: [CommonModule, GoogleMapsModule, TranslateModule, HttpClientModule, HttpClientJsonpModule, ButtonModule, ScreenInfoDialogComponent],
   templateUrl: './network-map.component.html',
   styleUrls: ['./network-map.component.scss']
 })
 export class NetworkMapComponent implements OnInit {
+  screenInfo = SCREEN_INFO_DATA['assets-network-map'];
   private httpClient = inject(HttpClient);
+  private trpc = inject(TrpcService);
   
   apiLoaded: Observable<boolean> = this.httpClient.jsonp('https://maps.googleapis.com/maps/api/js?key=AIzaSyD2J1aOd_xNoh9_9oy0tq1YKa_CywPdJj4', 'callback')
     .pipe(
@@ -37,7 +43,7 @@ export class NetworkMapComponent implements OnInit {
   nodes: any[] = [];
   cables: any[] = [];
   
-  // Enhanced Mock Assets
+  // Enhanced Mock Assets (fallback)
   assets: any[] = [
     {
       id: 'A001',
@@ -118,10 +124,62 @@ export class NetworkMapComponent implements OnInit {
   ];
 
 
-  ngOnInit(): void {
-    // Sync legacy nodes/cables structures if needed for list view, 
-    // but the map will use 'assets' and 'cableNetworks'
-    this.nodes = this.assets;
-    this.cables = this.cableNetworks;
+  async ngOnInit() {
+    await this.loadAssets();
+  }
+
+  async loadAssets() {
+    try {
+      // Load assets from API
+      const assetsData = await this.trpc.client.assets.assets.findAll.query({});
+      
+      // Transform assets to map format
+      const apiAssets = (assetsData || []).map((asset: any) => {
+        // Use location from asset or default coordinates
+        let lat = 15.3694;
+        let lng = 44.1910;
+        
+        if (asset.location) {
+          const coords = asset.location.split(',');
+          if (coords.length >= 2) {
+            lat = parseFloat(coords[0]) || lat;
+            lng = parseFloat(coords[1]) || lng;
+          }
+        }
+        
+        return {
+          id: asset.id,
+          title: asset.name || asset.assetCode,
+          position: { lat, lng },
+          type: asset.referenceType || 'ASSET',
+          status: asset.status || 'OPERATIONAL',
+          icon: this.getIconForAsset(asset),
+        };
+      });
+
+      // Use API assets if available, otherwise keep mock data
+      if (apiAssets.length > 0) {
+        this.assets = apiAssets;
+      }
+
+      this.nodes = this.assets;
+      this.cables = this.cableNetworks;
+    } catch (error) {
+      console.error('Error loading assets for map:', error);
+      // Keep mock data on error
+      this.nodes = this.assets;
+      this.cables = this.cableNetworks;
+    }
+  }
+
+  getIconForAsset(asset: any): string {
+    const status = asset.status?.toLowerCase() || 'operational';
+    if (status === 'operational' || status === 'active') {
+      return 'http://maps.google.com/mapfiles/ms/icons/green-dot.png';
+    } else if (status === 'maintenance' || status === 'warning') {
+      return 'http://maps.google.com/mapfiles/ms/icons/yellow-dot.png';
+    } else {
+      return 'http://maps.google.com/mapfiles/ms/icons/red-dot.png';
+    }
   }
 }

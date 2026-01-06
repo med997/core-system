@@ -5,15 +5,19 @@ import { SidebarComponent } from '../sidebar/sidebar';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { GlobalLoaderComponent } from '../../../shared/ui/global-loader/global-loader.component';
 import { fadeAnimation } from '../../animations/route-animations';
+import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 
 @Component({
   selector: 'app-app-layout',
   standalone: true,
-  imports: [CommonModule, RouterModule, SidebarComponent, TopbarComponent, GlobalLoaderComponent],
+  imports: [CommonModule, RouterModule, SidebarComponent, TopbarComponent, GlobalLoaderComponent, ToastModule],
+  providers: [MessageService],
   animations: [fadeAnimation],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-global-loader></app-global-loader>
+    <p-toast></p-toast>
     <div class="flex h-screen w-full bg-surface-50 overflow-hidden font-sans text-surface-900 selection:bg-primary-500 selection:text-white">
         <!-- Sidebar -->
         <app-sidebar></app-sidebar>

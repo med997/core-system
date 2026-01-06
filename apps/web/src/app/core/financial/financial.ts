@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, from } from 'rxjs';
+import { TrpcService } from '../trpc/trpc.service';
 
 export interface FinancialEntity {
   id: string;
@@ -22,28 +22,25 @@ export interface FinancialEntity {
   providedIn: 'root'
 })
 export class FinancialService {
-  private apiUrl = `/financial/entities`;
-  private http = inject(HttpClient);
+  private trpc = inject(TrpcService);
 
-  getEntities(): Observable<FinancialEntity[]> {
-    // Ideally businessId is handled by interceptor, but if we need to pass it explicitly:
-    // return this.http.get<FinancialEntity[]>(this.apiUrl, { headers: { 'x-business-id': businessId } });
-    return this.http.get<FinancialEntity[]>(this.apiUrl);
+  getEntities(businessId: string): Observable<FinancialEntity[]> {
+    return from(this.trpc.client.financialEntity.findAll.query({})) as unknown as Observable<FinancialEntity[]>;
   }
 
-  getEntity(id: string): Observable<FinancialEntity> {
-    return this.http.get<FinancialEntity>(`${this.apiUrl}/${id}`);
+  getEntity(id: string): Observable<FinancialEntity | null> {
+    return from(this.trpc.client.financialEntity.findOne.query({ id })) as unknown as Observable<FinancialEntity | null>;
   }
 
   createEntity(entity: Partial<FinancialEntity>): Observable<FinancialEntity> {
-    return this.http.post<FinancialEntity>(this.apiUrl, entity);
+    return from(this.trpc.client.financialEntity.create.mutate(entity as any)) as unknown as Observable<FinancialEntity>;
   }
 
   updateEntity(id: string, entity: Partial<FinancialEntity>): Observable<FinancialEntity> {
-    return this.http.patch<FinancialEntity>(`${this.apiUrl}/${id}`, entity);
+    return from(this.trpc.client.financialEntity.update.mutate({ id, data: entity as any })) as unknown as Observable<FinancialEntity>;
   }
 
   deleteEntity(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+    return from(this.trpc.client.financialEntity.remove.mutate({ id }).then(() => undefined)) as Observable<void>;
   }
 }

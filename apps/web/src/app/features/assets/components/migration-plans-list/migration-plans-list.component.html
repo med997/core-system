@@ -1,0 +1,155 @@
+<div class="p-4">
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Dialog for Add/Edit -->
+  <p-dialog
+    [header]="(isEditMode ? 'ASSETS.MIGRATION_PLANS.EDIT' : 'ASSETS.MIGRATION_PLANS.ADD_NEW') | translate"
+    [(visible)]="displayDialog"
+    [modal]="true"
+    [style]="{ width: '90vw', maxWidth: '800px' }"
+    (onHide)="closeDialog()"
+  >
+    <form (ngSubmit)="savePlan()">
+      <div class="space-y-6">
+        <!-- Basic Information Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'ASSETS.MIGRATION_PLANS.BASIC_INFO' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.MIGRATION_PLANS.PLAN_CODE' | translate }} *
+              </label>
+              <input
+                type="text"
+                pInputText
+                [(ngModel)]="formData.planCode"
+                [name]="'planCode'"
+                required
+                [disabled]="isEditMode"
+                class="w-full"
+                [placeholder]="'ASSETS.MIGRATION_PLANS.PLAN_CODE_PLACEHOLDER' | translate"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.MIGRATION_PLANS.PLAN_NAME' | translate }}
+              </label>
+              <input
+                type="text"
+                pInputText
+                [(ngModel)]="formData.planName"
+                [name]="'planName'"
+                class="w-full"
+                [placeholder]="'ASSETS.MIGRATION_PLANS.PLAN_NAME_PLACEHOLDER' | translate"
+              />
+            </div>
+          </div>
+          <div class="mt-4">
+            <label class="block text-sm font-medium text-surface-700 mb-2">
+              {{ 'ASSETS.MIGRATION_PLANS.DESCRIPTION' | translate }}
+            </label>
+            <textarea
+              pTextarea
+              [(ngModel)]="formData.description"
+              [name]="'description'"
+              [rows]="3"
+              class="w-full"
+              [placeholder]="'ASSETS.MIGRATION_PLANS.DESCRIPTION_PLACEHOLDER' | translate"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Box Selection Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'ASSETS.MIGRATION_PLANS.BOX_SELECTION' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.MIGRATION_PLANS.OLD_BOX' | translate }}
+              </label>
+              <p-select
+                [options]="boxes"
+                [(ngModel)]="formData.oldBoxId"
+                [name]="'oldBoxId'"
+                optionLabel="boxCode"
+                optionValue="id"
+                [placeholder]="'ASSETS.MIGRATION_PLANS.SELECT_OLD_BOX' | translate"
+                class="w-full"
+              ></p-select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.MIGRATION_PLANS.NEW_BOX' | translate }}
+              </label>
+              <p-select
+                [options]="boxes"
+                [(ngModel)]="formData.newBoxId"
+                [name]="'newBoxId'"
+                optionLabel="boxCode"
+                optionValue="id"
+                [placeholder]="'ASSETS.MIGRATION_PLANS.SELECT_NEW_BOX' | translate"
+                class="w-full"
+              ></p-select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cost Policy Section -->
+        <div>
+          <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+            {{ 'ASSETS.MIGRATION_PLANS.COST_POLICY' | translate }}
+          </h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.MIGRATION_PLANS.COST_POLICY' | translate }} *
+              </label>
+              <p-select
+                [options]="costPolicies"
+                [(ngModel)]="formData.costPolicy"
+                [name]="'costPolicy'"
+                optionLabel="label"
+                optionValue="value"
+                [placeholder]="'ASSETS.MIGRATION_PLANS.SELECT_COST_POLICY' | translate"
+                class="w-full"
+              ></p-select>
+            </div>
+            <div *ngIf="formData.costPolicy === 'partial'">
+              <label class="block text-sm font-medium text-surface-700 mb-2">
+                {{ 'ASSETS.MIGRATION_PLANS.COST_PERCENTAGE' | translate }}
+              </label>
+              <p-inputNumber
+                [(ngModel)]="formData.costPercentage"
+                [name]="'costPercentage'"
+                [min]="0"
+                [max]="100"
+                [showButtons]="true"
+                suffix="%"
+                class="w-full"
+              ></p-inputNumber>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+    <ng-template pTemplate="footer">
+      <p-button
+        [label]="'COMMON.CANCEL' | translate"
+        icon="pi pi-times"
+        (onClick)="closeDialog()"
+        [text]="true"
+      ></p-button>
+      <p-button
+        [label]="'COMMON.SAVE' | translate"
+        icon="pi pi-check"
+        (onClick)="savePlan()"
+        styleClass="p-button-primary"
+      ></p-button>
+    </ng-template>
+  </p-dialog>
+</div>
+

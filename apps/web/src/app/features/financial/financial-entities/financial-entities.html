@@ -78,7 +78,7 @@
     </div>
 
     <!-- Entity Dialog -->
-    <p-dialog [(visible)]="entityDialog" [style]="{width: '500px'}" header="Financial Entity Details" [modal]="true" styleClass="p-fluid">
+    <p-dialog [(visible)]="entityDialog" [style]="{ width: '90vw', maxWidth: '600px', maxHeight: '90vh' }" [contentStyle]="{ overflow: 'auto' }" header="Financial Entity Details" [modal]="true" styleClass="p-fluid">
         <ng-template pTemplate="content">
             <div class="space-y-4 pt-2">
 

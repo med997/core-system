@@ -1,0 +1,103 @@
+<div class="inspection-detail-container" *ngIf="inspection">
+  <p-toast></p-toast>
+
+  <div class="card">
+    <div class="flex justify-content-between align-items-center mb-4">
+      <h2>{{ 'FIELD.INSPECTIONS.DETAIL.TITLE' | translate }}: {{ inspection.inspectionNumber }}</h2>
+      <p-button
+        [label]="'COMMON.BACK' | translate"
+        icon="pi pi-arrow-left"
+        (onClick)="onBack()"
+        [text]="true"
+      ></p-button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.INSPECTIONS.DETAIL.OPERATION' | translate }}
+        </label>
+        <p>{{ inspection.operation?.operationNumber || '-' }}</p>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.INSPECTIONS.DETAIL.TYPE' | translate }}
+        </label>
+        <p>{{ 'FIELD.INSPECTIONS.TYPE.' + inspection.inspectionType.toUpperCase() | translate }}</p>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.INSPECTIONS.DETAIL.INSPECTOR' | translate }}
+        </label>
+        <p>{{ inspection.inspector?.name || '-' }}</p>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.INSPECTIONS.DETAIL.DATE' | translate }}
+        </label>
+        <p>{{ inspection.inspectionDate | date: 'short' }}</p>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.INSPECTIONS.DETAIL.STATUS' | translate }}
+        </label>
+        <p-tag
+          [value]="'FIELD.INSPECTIONS.STATUS.' + inspection.status.toUpperCase() | translate"
+          [severity]="getStatusSeverity(inspection.status)"
+        ></p-tag>
+      </div>
+
+      <div class="field" *ngIf="inspection.overallScore">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.INSPECTIONS.DETAIL.SCORE' | translate }}
+        </label>
+        <p>{{ inspection.overallScore }}</p>
+      </div>
+    </div>
+
+    <div class="field mb-4" *ngIf="inspection.notes">
+      <label class="block text-sm font-medium text-surface-700 mb-2">
+        {{ 'FIELD.INSPECTIONS.DETAIL.NOTES' | translate }}
+      </label>
+      <p>{{ inspection.notes }}</p>
+    </div>
+
+    <div class="field mb-4" *ngIf="inspection.items && inspection.items.length > 0">
+      <h3 class="text-lg font-semibold text-surface-900 mb-4 pb-2 border-b border-surface-200">
+        {{ 'FIELD.INSPECTIONS.DETAIL.ITEMS' | translate }}
+      </h3>
+      <p-table [value]="inspection.items" styleClass="p-datatable-striped">
+        <ng-template pTemplate="header">
+          <tr>
+            <th>{{ 'FIELD.INSPECTIONS.DETAIL.ITEM_NAME' | translate }}</th>
+            <th>{{ 'FIELD.INSPECTIONS.DETAIL.RESULT' | translate }}</th>
+            <th>{{ 'FIELD.INSPECTIONS.DETAIL.SCORE' | translate }}</th>
+            <th>{{ 'FIELD.INSPECTIONS.DETAIL.NOTES' | translate }}</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-item>
+          <tr>
+            <td>{{ item.itemName }}</td>
+            <td>
+              <p-tag
+                [value]="(item.isPassed ? 'FIELD.INSPECTIONS.PASSED' : 'FIELD.INSPECTIONS.FAILED') | translate"
+                [severity]="item.isPassed ? 'success' : 'danger'"
+              ></p-tag>
+            </td>
+            <td>{{ item.score || '-' }}</td>
+            <td>{{ item.notes || '-' }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </div>
+</div>
+
+<div *ngIf="loading" class="text-center p-4">
+  <i class="pi pi-spin pi-spinner" style="font-size: 2rem"></i>
+</div>
+

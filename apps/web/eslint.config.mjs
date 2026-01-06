@@ -25,7 +25,25 @@ export default [
                     prefix: "app",
                     style: "kebab-case"
                 }
+            ],
+            "@nx/enforce-module-boundaries": [
+                "error",
+                {
+                    enforceBuildableLibDependency: true,
+                    allow: [
+                        "^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$",
+                        "^@api/.*" // Allow imports from API for type-only imports
+                    ]
+                }
             ]
+        }
+    },
+    {
+        files: [
+            "src/app/core/trpc/types.ts"
+        ],
+        rules: {
+            "@nx/enforce-module-boundaries": "off" // Type-only import, safe to allow
         }
     },
     {

@@ -1,0 +1,143 @@
+<p-dialog
+  [header]="dialogHeader"
+  [(visible)]="visible"
+  [style]="{ width: '90vw', maxWidth: '800px' }"
+  [modal]="true"
+  [closable]="true"
+  (onHide)="onCancel()"
+>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-6">
+    <div class="grid grid-cols-2 gap-4">
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.OPERATION_TYPE' | translate }} *
+        </label>
+        <p-select
+          formControlName="operationType"
+          [options]="operationTypes"
+          optionLabel="label"
+          optionValue="value"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.STATUS' | translate }} *
+        </label>
+        <p-select
+          formControlName="status"
+          [options]="statuses"
+          optionLabel="label"
+          optionValue="value"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.PRIORITY' | translate }} *
+        </label>
+        <p-select
+          formControlName="priority"
+          [options]="priorities"
+          optionLabel="label"
+          optionValue="value"
+          [style]="{ width: '100%' }"
+        ></p-select>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.SCHEDULED_DATE' | translate }}
+        </label>
+        <p-datepicker
+          formControlName="scheduledDate"
+          [showIcon]="true"
+          dateFormat="yy/mm/dd"
+          [style]="{ width: '100%' }"
+        ></p-datepicker>
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.TITLE' | translate }} *
+        </label>
+        <input
+          type="text"
+          pInputText
+          formControlName="title"
+          [style]="{ width: '100%' }"
+          [name]="'title'"
+        />
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.DESCRIPTION' | translate }}
+        </label>
+        <textarea
+          pTextarea
+          formControlName="description"
+          [rows]="4"
+          [style]="{ width: '100%' }"
+        ></textarea>
+      </div>
+
+      <div class="field col-span-2">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.ADDRESS' | translate }}
+        </label>
+        <textarea
+          pTextarea
+          formControlName="address"
+          [rows]="2"
+          [style]="{ width: '100%' }"
+        ></textarea>
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.ESTIMATED_DURATION' | translate }}
+        </label>
+        <input
+          type="number"
+          pInputText
+          formControlName="estimatedDuration"
+          [placeholder]="'FIELD.OPERATIONS.FORM.DURATION_PLACEHOLDER' | translate"
+          [style]="{ width: '100%' }"
+        />
+      </div>
+
+      <div class="field">
+        <label class="block text-sm font-medium text-surface-700 mb-2">
+          {{ 'FIELD.OPERATIONS.FORM.NOTES' | translate }}
+        </label>
+        <textarea
+          pTextarea
+          formControlName="notes"
+          [rows]="3"
+          [style]="{ width: '100%' }"
+        ></textarea>
+      </div>
+    </div>
+  </form>
+
+  <ng-template pTemplate="footer">
+    <p-button
+      [label]="'COMMON.CANCEL' | translate"
+      icon="pi pi-times"
+      (onClick)="onCancel()"
+      [text]="true"
+    ></p-button>
+    <p-button
+      [label]="'COMMON.SAVE' | translate"
+      icon="pi pi-check"
+      (onClick)="onSubmit()"
+      [loading]="loading"
+    ></p-button>
+  </ng-template>
+</p-dialog>
+
+<p-toast></p-toast>
+

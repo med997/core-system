@@ -1,0 +1,15 @@
+<div class="operation-list-container">
+  <p-toast></p-toast>
+  <p-confirmDialog></p-confirmDialog>
+
+  <!-- Base Table Component -->
+  <app-base-table #baseTable [config]="tableConfig"></app-base-table>
+
+  <!-- Operation Form Dialog -->
+  <app-operation-form
+    *ngIf="formDialogVisible"
+    [operation]="currentOperation"
+    (saved)="onFormSaved()"
+    (cancelled)="onFormCancelled()"
+  ></app-operation-form>
+</div>

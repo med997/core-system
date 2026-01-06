@@ -1,12 +1,23 @@
 <div class="p-6 bg-surface-50 min-h-screen">
   <div class="flex justify-between items-center mb-6">
     <div>
-      <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.MAP.TITLE' | translate }}</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-surface-900">{{ 'ASSETS.MAP.TITLE' | translate }}</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-surface-500">{{ 'ASSETS.MAP.SUBTITLE' | translate }}</p>
     </div>
     <div class="flex gap-2">
-      <button class="bg-indigo-600 text-white px-4 py-2 rounded shadow">{{ 'ASSETS.MAP.ADD_NODE' | translate }}</button>
-      <button class="bg-surface-0 border border-gray-300 text-gray-700 px-4 py-2 rounded shadow">{{ 'ASSETS.MAP.DRAW_CABLE' | translate }}</button>
+      <p-button 
+        [label]="'ASSETS.MAP.ADD_NODE' | translate" 
+        icon="pi pi-plus" 
+        styleClass="p-button-primary">
+      </p-button>
+      <p-button 
+        [label]="'ASSETS.MAP.DRAW_CABLE' | translate" 
+        icon="pi pi-pencil"
+        [outlined]="true">
+      </p-button>
     </div>
   </div>
 

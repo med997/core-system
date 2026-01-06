@@ -42,12 +42,12 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
             
             <div class="space-y-6">
                 <div class="space-y-2">
-                    <label for="email" class="block text-xs font-bold text-slate-500 ms-1 uppercase tracking-wider">{{ 'LOGIN.EMAIL_LABEL' | translate }}</label>
+                    <label for="username" class="block text-xs font-bold text-slate-500 ms-1 uppercase tracking-wider">{{ 'LOGIN.USERNAME_LABEL' | translate }}</label>
                     <div class="relative group">
-                         <i class="pi pi-envelope absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-500 transition-colors z-10"></i>
-                         <input pInputText id="email" [(ngModel)]="email" 
+                         <i class="pi pi-user absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary-500 transition-colors z-10"></i>
+                         <input pInputText id="username" [(ngModel)]="username" 
                             class="w-full ps-11 py-3.5 bg-white/70 border-slate-200 rounded-xl focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all font-medium text-slate-800" 
-                            [placeholder]="'LOGIN.EMAIL_PLACEHOLDER' | translate" />
+                            [placeholder]="'LOGIN.USERNAME_PLACEHOLDER' | translate" />
                     </div>
                 </div>
                 
@@ -74,10 +74,10 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
-                    <button class="flex items-center justify-center py-2.5 px-4 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-slate-600 font-medium text-sm shadow-sm group">
+                    <button class="flex items-center justify-center py-2.5 px-4 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-slate-600 font-medium text-sm shadow-sm group" (click)="loginWithGoogle()">
                          <i class="pi pi-google me-2 text-slate-500 group-hover:text-red-500 transition-colors"></i> Google
                     </button>
-                    <button class="flex items-center justify-center py-2.5 px-4 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-slate-600 font-medium text-sm shadow-sm group">
+                    <button class="flex items-center justify-center py-2.5 px-4 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-slate-600 font-medium text-sm shadow-sm group" (click)="loginWithGitHub()">
                          <i class="pi pi-github me-2 text-slate-500 group-hover:text-slate-900 transition-colors"></i> GitHub
                     </button>
                 </div>
@@ -117,7 +117,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   `]
 })
 export class LoginComponent {
-  email = '';
+  username = '';
   password = '';
   loading = false;
 
@@ -125,7 +125,7 @@ export class LoginComponent {
 
   login() {
     this.loading = true;
-    this.authService.login(this.email, this.password).subscribe({
+    this.authService.login(this.username, this.password).subscribe({
       next: () => {
           this.loading = false;
           this.router.navigate(['/organization/business']);
@@ -142,5 +142,17 @@ export class LoginComponent {
           console.error(err);
       }
     });
+  }
+
+  loginWithGoogle() {
+    // TODO: Implement Google OAuth integration
+    this.messageService.add({severity:'info', summary: 'Google Login', detail: 'Google OAuth integration will be implemented here' });
+    console.log('Google OAuth login initiated...');
+  }
+
+  loginWithGitHub() {
+    // TODO: Implement GitHub OAuth integration
+    this.messageService.add({severity:'info', summary: 'GitHub Login', detail: 'GitHub OAuth integration will be implemented here' });
+    console.log('GitHub OAuth login initiated...');
   }
 }

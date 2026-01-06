@@ -1,10 +1,13 @@
 <div class="p-6">
   <div class="mb-8 flex justify-between items-center">
     <div>
-      <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Project Dashboard</h1>
+      <div class="flex items-center gap-2">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Project Dashboard</h1>
+        <app-screen-info-dialog [info]="screenInfo"></app-screen-info-dialog>
+      </div>
       <p class="text-sm text-gray-500 dark:text-gray-400">Overview of ongoing engineering projects</p>
     </div>
-    <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors">
+    <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors" (click)="openNewProject()">
       <i class="pi pi-plus"></i>
       <span>New Project</span>
     </button>
@@ -111,7 +114,7 @@
                 <button class="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors" title="Gantt Chart" routerLink="gantt">
                   <i class="pi pi-calendar"></i>
                 </button>
-                <button class="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors" title="Settings">
+                <button class="p-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors" title="Settings" (click)="openProjectSettings(project)">
                   <i class="pi pi-cog"></i>
                 </button>
               </div>
@@ -122,4 +125,5 @@
       </table>
     </div>
   </div>
+  <p-toast></p-toast>
 </div>

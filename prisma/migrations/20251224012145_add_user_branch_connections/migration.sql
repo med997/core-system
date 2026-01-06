@@ -1,0 +1,4 @@
+-- This migration was incorrectly generated with inventory index renames
+-- Those indexes don't exist yet at this point in the migration history
+-- The inventory multi-tenancy migration (20251224035338) will create them with the correct names
+-- No SQL needed here - this migration is for user-branch connections only

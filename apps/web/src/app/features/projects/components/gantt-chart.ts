@@ -1,5 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ScreenInfoDialogComponent } from '../../../shared/components/screen-info-dialog/screen-info-dialog.component';
+import { SCREEN_INFO_DATA } from '../../../shared/data/screen-info.data';
 
 interface Task {
   id: string;
@@ -12,11 +14,12 @@ interface Task {
 @Component({
   selector: 'app-gantt-chart',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ScreenInfoDialogComponent],
   templateUrl: './gantt-chart.html',
   styleUrl: './gantt-chart.css',
 })
 export class GanttChart {
+  screenInfo = SCREEN_INFO_DATA['projects-gantt'];
   currentDate = new Date('2024-02-01');
   
   tasks: Task[] = [

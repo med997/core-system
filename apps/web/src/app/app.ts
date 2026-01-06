@@ -12,9 +12,20 @@ export class App {
   protected title = 'web';
 
   constructor(private translate: TranslateService, @Inject(DOCUMENT) private document: Document) {
+    // Set default language first
     this.translate.setDefaultLang('ar');
-    this.translate.use('ar');
-    this.updateDirection('ar');
+    
+    // Wait for translations to load before using the language
+    this.translate.use('ar').subscribe({
+      next: () => {
+        console.log('Translations loaded successfully');
+        this.updateDirection('ar');
+      },
+      error: (err) => {
+        console.error('Error loading translations:', err);
+        this.updateDirection('ar');
+      }
+    });
 
     this.translate.onLangChange.subscribe((event: LangChangeEvent) => {
       this.updateDirection(event.lang);

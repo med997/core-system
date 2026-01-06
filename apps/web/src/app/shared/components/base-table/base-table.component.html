@@ -1,0 +1,241 @@
+<div class="base-table-container space-y-6 animate-fade-in">
+  <p-toast></p-toast>
+
+  <div *ngIf="!config.hideHeader" class="flex items-center justify-between flex-wrap gap-4" [dir]="translate.currentLang === 'ar' ? 'rtl' : 'ltr'">
+    <div>
+      <div class="flex items-center gap-3 mb-1">
+        <div class="w-10 h-10 rounded-xl bg-primary-50 border border-primary-100 flex items-center justify-center text-primary-600 shadow-sm">
+          <i [class]="config.header.icon || 'pi pi-table'"></i>
+        </div>
+        <h1 class="text-3xl font-bold text-surface-900 tracking-tight"
+            [dir]="translate.currentLang === 'ar' ? 'rtl' : 'ltr'">
+          {{ config.header.title | translate }}
+        </h1>
+        <app-screen-info-dialog *ngIf="config.header.screenInfo" [info]="config.header.screenInfo"></app-screen-info-dialog>
+      </div>
+      <p *ngIf="config.header.subtitle" class="text-surface-500 text-lg ms-14 rtl:ms-0 rtl:me-14" [dir]="translate.currentLang === 'ar' ? 'rtl' : 'ltr'">
+        {{ config.header.subtitle | translate }}
+      </p>
+    </div>
+    <p-button
+      *ngIf="config.header.addButton"
+      [label]="config.header.addButton.label | translate"
+      icon="pi pi-plus"
+      (onClick)="config.header.addButton!.handler()"
+      styleClass="p-button-primary"
+    ></p-button>
+  </div>
+
+  <!-- Filters Card -->
+  <p-card *ngIf="config.filters && config.filters.length > 0" class="glass-card" [dir]="translate.currentLang === 'ar' ? 'rtl' : 'ltr'">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <ng-container *ngFor="let filter of config.filters">
+        <div [class]="'col-span-' + (filter.gridCols || 1)">
+          <label class="block text-sm font-medium text-surface-700 mb-2">
+            <i *ngIf="filter.icon" [class]="filter.icon + ' mr-2'"></i>
+            {{ filter.label | translate }}
+          </label>
+
+          <!-- Text Filter -->
+          <input
+            *ngIf="filter.type === 'text'"
+            type="text"
+            pInputText
+            [(ngModel)]="filterValues[filter.field]"
+            [placeholder]="(filter.placeholder || 'COMMON.SEARCH') | translate"
+            class="w-full"
+            (keyup.enter)="onFilter()"
+          />
+
+          <!-- Number Filter -->
+          <input
+            *ngIf="filter.type === 'number'"
+            type="number"
+            pInputText
+            [(ngModel)]="filterValues[filter.field]"
+            [placeholder]="(filter.placeholder || 'COMMON.ENTER_VALUE') | translate"
+            [min]="filter.min ?? null"
+            [max]="filter.max ?? null"
+            class="w-full"
+            (keyup.enter)="onFilter()"
+          />
+
+          <!-- Select Filter -->
+          <p-select
+            *ngIf="filter.type === 'select'"
+            [options]="filter.options || []"
+            appendTo="body"
+            [(ngModel)]="filterValues[filter.field]"
+            optionLabel="label"
+            optionValue="value"
+            [placeholder]="(filter.placeholder || 'COMMON.SELECT') | translate"
+            class="w-full"
+          >
+            <ng-template let-option pTemplate="item">
+              <span>{{ option.label | translate }}</span>
+            </ng-template>
+            <ng-template let-value pTemplate="selectedItem">
+              <span *ngIf="value">{{ value.label | translate }}</span>
+            </ng-template>
+          </p-select>
+
+          <!-- Date Filter -->
+          <p-datepicker
+            *ngIf="filter.type === 'date'"
+            [(ngModel)]="filterValues[filter.field]"
+            [showIcon]="true"
+            [showButtonBar]="true"
+            [showClear]="true"
+            dateFormat="yy-mm-dd"
+            [placeholder]="(filter.placeholder || 'COMMON.SELECT_DATE') | translate"
+            class="w-full"
+          ></p-datepicker>
+
+          <!-- Date Range Filter -->
+          <div *ngIf="filter.type === 'daterange'" class="flex gap-2">
+            <p-datepicker
+              [(ngModel)]="dateRangeValues[filter.field].from"
+              [showIcon]="true"
+              [showButtonBar]="true"
+              [showClear]="true"
+              dateFormat="yy-mm-dd"
+              [placeholder]="'COMMON.FROM_DATE' | translate"
+              class="flex-1"
+            ></p-datepicker>
+            <p-datepicker
+              [(ngModel)]="dateRangeValues[filter.field].to"
+              [showIcon]="true"
+              [showButtonBar]="true"
+              [showClear]="true"
+              dateFormat="yy-mm-dd"
+              [placeholder]="'COMMON.TO_DATE' | translate"
+              class="flex-1"
+            ></p-datepicker>
+          </div>
+        </div>
+      </ng-container>
+    </div>
+
+    <!-- Filter Actions -->
+    <div class="flex justify-end gap-2 mt-4 pt-4 border-t border-surface-200">
+      <p-button
+        [label]="'COMMON.TABLE.CLEAR_FILTERS' | translate"
+        icon="pi pi-times"
+        [outlined]="true"
+        (onClick)="clearFilters()"
+        [disabled]="!hasActiveFilters()"
+      ></p-button>
+      <p-button
+        [label]="'COMMON.TABLE.FILTER' | translate"
+        icon="pi pi-filter"
+        (onClick)="onFilter()"
+        styleClass="p-button-primary"
+      ></p-button>
+    </div>
+  </p-card>
+
+  <!-- Table Card -->
+  <p-card class="glass-card" [dir]="translate.currentLang === 'ar' ? 'rtl' : 'ltr'">
+    <p-table
+      [value]="items"
+      [loading]="loading"
+      [lazy]="true"
+      [paginator]="true"
+      [rows]="rows"
+      [totalRecords]="totalRecords"
+      [first]="first"
+      [rowsPerPageOptions]="config.pagination.rowsPerPageOptions || [10, 25, 50]"
+      [globalFilterFields]="config.globalFilterFields"
+      (onLazyLoad)="loadData($event)"
+      styleClass="p-datatable-striped"
+      [tableStyle]="{ 'min-width': '50rem' }"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th *ngFor="let column of config.columns"
+              [style.width]="column.width"
+              [class.text-right]="column.align === 'right'"
+              [class.text-center]="column.align === 'center'">
+            {{ column.header | translate }}
+          </th>
+          <th *ngIf="config.actions && config.actions.length > 0" class="text-center">
+            {{ 'COMMON.ACTIONS' | translate }}
+          </th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-row>
+        <tr (click)="onRowClickHandler(row)" class="cursor-pointer">
+          <td *ngFor="let column of config.columns"
+              [class.text-right]="column.align === 'right'"
+              [class.text-center]="column.align === 'center'">
+
+            <!-- Text Type -->
+            <span *ngIf="column.type === 'text'">
+              {{ getCellValue(row, column) || '-' }}
+            </span>
+
+            <!-- Number Type -->
+            <span *ngIf="column.type === 'number'" class="font-mono">
+              {{ getCellValue(row, column) | number: '1.2-2' }}
+            </span>
+
+            <!-- Date Type -->
+            <span *ngIf="column.type === 'date'">
+              {{ getCellValue(row, column) | date: 'shortDate' }}
+            </span>
+
+            <!-- Tag Type -->
+            <p-tag
+              *ngIf="column.type === 'tag'"
+              [value]="getTagValue(getCellValue(row, column), column, row) | translate"
+              [severity]="getTagSeverity(getCellValue(row, column), column, row)"
+            ></p-tag>
+
+            <!-- Boolean Type -->
+            <p-tag
+              *ngIf="column.type === 'boolean'"
+              [value]="getTagValue(getCellValue(row, column), column) | translate"
+              [severity]="getTagSeverity(getCellValue(row, column), column)"
+            ></p-tag>
+
+            <!-- Custom Type -->
+            <ng-container *ngIf="column.type === 'custom' && column.template">
+              <div [innerHTML]="column.template(row, column.field)"></div>
+            </ng-container>
+          </td>
+
+          <!-- Actions Column -->
+          <td *ngIf="config.actions && config.actions.length > 0" class="text-center">
+            <div class="flex gap-2 justify-center">
+              <p-button
+                *ngFor="let action of config.actions"
+                [icon]="action.icon"
+                [text]="true"
+                [rounded]="true"
+                [severity]="action.severity || 'info'"
+                (onClick)="onActionClick(action, row); $event.stopPropagation()"
+                [pTooltip]="action.tooltip | translate"
+                [disabled]="action.disabled && action.disabled(row)"
+                [style.display]="action.visible && !action.visible(row) ? 'none' : 'inline-flex'"
+              ></p-button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td [attr.colspan]="(config.columns.length || 0) + (config.actions && config.actions.length > 0 ? 1 : 0)"
+              class="text-center py-8">
+            <div class="text-surface-500">
+              <i class="pi pi-inbox text-4xl mb-4 block"></i>
+              <p>{{ (config.emptyMessage || 'COMMON.TABLE.NO_DATA') | translate }}</p>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+</div>
+

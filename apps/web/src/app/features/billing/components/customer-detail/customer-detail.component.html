@@ -1,0 +1,225 @@
+<div class="p-6 bg-gray-50 min-h-screen">
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-6">
+    <div>
+      <button
+        class="text-gray-600 hover:text-gray-900 mb-2 flex items-center gap-2"
+        (click)="router.navigate(['/billing/customers'])">
+        <i class="pi pi-arrow-left"></i>
+        <span>{{ 'COMMON.BACK' | translate }}</span>
+      </button>
+      <h1 class="text-2xl font-bold text-gray-900" *ngIf="customer">
+        {{ customer.name }}
+      </h1>
+      <p class="text-sm text-gray-500" *ngIf="customer">
+        {{ 'BILLING.CUSTOMER_NUMBER' | translate }}: {{ customer.customerNumber }}
+      </p>
+    </div>
+    <div class="flex gap-2">
+      <p-button
+        [label]="'BILLING.VIEW_STATEMENT' | translate"
+        icon="pi pi-file"
+        (onClick)="onViewStatement()"
+        [outlined]="true">
+      </p-button>
+      <p-button
+        [label]="'BILLING.CREATE_INVOICE' | translate"
+        icon="pi pi-plus"
+        (onClick)="onCreateInvoice()">
+      </p-button>
+      <p-button
+        [label]="'COMMON.EDIT' | translate"
+        icon="pi pi-pencil"
+        (onClick)="onEdit()"
+        [outlined]="true">
+      </p-button>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="text-center py-8">
+    <i class="pi pi-spin pi-spinner text-2xl"></i>
+    <p class="mt-2 text-gray-500">{{ 'COMMON.LOADING' | translate }}...</p>
+  </div>
+
+  <div *ngIf="!loading && customer" class="bg-white rounded-lg shadow">
+    <!-- Customer Summary -->
+    <div class="p-6 border-b border-gray-200">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div>
+          <div class="text-sm text-gray-500 mb-1">{{ 'BILLING.CUSTOMER_TYPE' | translate }}</div>
+          <div class="font-semibold">{{ customer.customerType }}</div>
+        </div>
+        <div>
+          <div class="text-sm text-gray-500 mb-1">{{ 'BILLING.STATUS' | translate }}</div>
+          <div>
+            <span class="px-2 py-1 rounded text-xs font-semibold"
+              [ngClass]="{
+                'bg-green-100 text-green-800': customer.status === 'active',
+                'bg-red-100 text-red-800': customer.status === 'suspended',
+                'bg-gray-100 text-gray-800': customer.status === 'inactive'
+              }">
+              {{ customer.status }}
+            </span>
+          </div>
+        </div>
+        <div>
+          <div class="text-sm text-gray-500 mb-1">{{ 'BILLING.BALANCE' | translate }}</div>
+          <div class="font-semibold text-lg" [class.text-red-600]="getBalance() > 0">
+            {{ getBalance() | number:'1.2-2' }} YER
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <p-tabs [(value)]="activeTab">
+      <p-tablist>
+        <p-tab value="0">{{ 'BILLING.INFO' | translate }}</p-tab>
+        <p-tab value="1">{{ 'BILLING.INVOICES' | translate }}</p-tab>
+        <p-tab value="2">{{ 'BILLING.PAYMENTS' | translate }}</p-tab>
+        <p-tab value="3">{{ 'BILLING.COMPONENTS' | translate }}</p-tab>
+      </p-tablist>
+      <p-tabpanels>
+        <p-tabpanel value="0">
+        <div class="p-6 space-y-6">
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">{{ 'BILLING.CONTACT_INFO' | translate }}</h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="text-sm text-gray-500">{{ 'BILLING.MOBILE' | translate }}</div>
+                <div class="font-medium">{{ customer.mobile }}</div>
+              </div>
+              <div>
+                <div class="text-sm text-gray-500">{{ 'BILLING.EMAIL' | translate }}</div>
+                <div class="font-medium">{{ customer.email || '-' }}</div>
+              </div>
+              <div class="col-span-2">
+                <div class="text-sm text-gray-500">{{ 'BILLING.ADDRESS' | translate }}</div>
+                <div class="font-medium">{{ customer.address || '-' }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">{{ 'BILLING.SERVICE_INFO' | translate }}</h3>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <div class="text-sm text-gray-500">{{ 'BILLING.METER' | translate }}</div>
+                <div class="font-medium">{{ customer.meter?.serialNumber || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-sm text-gray-500">{{ 'BILLING.TARIFF' | translate }}</div>
+                <div class="font-medium">{{ customer.tariff?.name || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-sm text-gray-500">{{ 'BILLING.PAYMENT_TERMS' | translate }}</div>
+                <div class="font-medium">{{ customer.paymentTerms || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-sm text-gray-500">{{ 'BILLING.BILLING_CYCLE' | translate }}</div>
+                <div class="font-medium">{{ customer.billingCycle || '-' }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        </p-tabpanel>
+        <p-tabpanel value="1">
+        <div class="p-6">
+          <p-table [value]="invoices" [loading]="loading" [paginator]="true" [rows]="10">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>{{ 'BILLING.INVOICE_NUMBER' | translate }}</th>
+                <th>{{ 'BILLING.DATE' | translate }}</th>
+                <th>{{ 'BILLING.DUE_DATE' | translate }}</th>
+                <th>{{ 'BILLING.AMOUNT' | translate }}</th>
+                <th>{{ 'BILLING.PAID' | translate }}</th>
+                <th>{{ 'BILLING.REMAINING' | translate }}</th>
+                <th>{{ 'BILLING.STATUS' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-invoice>
+              <tr>
+                <td>{{ invoice.invoiceNumber }}</td>
+                <td>{{ invoice.invoiceDate | date:'short' }}</td>
+                <td>{{ invoice.dueDate | date:'short' }}</td>
+                <td>{{ invoice.totalAmount | number:'1.2-2' }}</td>
+                <td>{{ invoice.paidAmount | number:'1.2-2' }}</td>
+                <td>{{ invoice.remainingAmount | number:'1.2-2' }}</td>
+                <td>
+                  <span class="px-2 py-1 rounded text-xs"
+                    [ngClass]="{
+                      'bg-green-100 text-green-800': invoice.status === 'paid',
+                      'bg-yellow-100 text-yellow-800': invoice.status === 'partial',
+                      'bg-red-100 text-red-800': invoice.status === 'overdue'
+                    }">
+                    {{ invoice.status }}
+                  </span>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        </p-tabpanel>
+        <p-tabpanel value="2">
+        <div class="p-6">
+          <p-table [value]="payments" [loading]="loading" [paginator]="true" [rows]="10">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>{{ 'BILLING.PAYMENT_NUMBER' | translate }}</th>
+                <th>{{ 'BILLING.DATE' | translate }}</th>
+                <th>{{ 'BILLING.AMOUNT' | translate }}</th>
+                <th>{{ 'BILLING.METHOD' | translate }}</th>
+                <th>{{ 'BILLING.STATUS' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-payment>
+              <tr>
+                <td>{{ payment.paymentNumber }}</td>
+                <td>{{ payment.paymentDate | date:'short' }}</td>
+                <td>{{ payment.amount | number:'1.2-2' }}</td>
+                <td>{{ payment.paymentMethod }}</td>
+                <td>
+                  <span class="px-2 py-1 rounded text-xs"
+                    [ngClass]="{
+                      'bg-green-100 text-green-800': payment.status === 'completed',
+                      'bg-yellow-100 text-yellow-800': payment.status === 'pending'
+                    }">
+                    {{ payment.status }}
+                  </span>
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        </p-tabpanel>
+        <p-tabpanel value="3">
+        <div class="p-6">
+          <p-table [value]="components" [loading]="loading">
+            <ng-template pTemplate="header">
+              <tr>
+                <th>{{ 'BILLING.METER_SERIAL' | translate }}</th>
+                <th>{{ 'BILLING.METER_TYPE' | translate }}</th>
+                <th>{{ 'BILLING.BREAKER_SERIAL' | translate }}</th>
+                <th>{{ 'BILLING.SEAL_NUMBER' | translate }}</th>
+                <th>{{ 'BILLING.LAST_UPDATED' | translate }}</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-component>
+              <tr>
+                <td>{{ component.meterSerialNumber || '-' }}</td>
+                <td>{{ component.meterType || '-' }}</td>
+                <td>{{ component.breakerSerial || '-' }}</td>
+                <td>{{ component.sealNumber || '-' }}</td>
+                <td>{{ component.lastUpdatedAt | date:'short' }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        </p-tabpanel>
+      </p-tabpanels>
+    </p-tabs>
+  </div>
+
+  <p-toast></p-toast>
+</div>
+
